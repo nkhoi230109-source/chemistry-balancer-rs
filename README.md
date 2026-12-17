@@ -1,116 +1,135 @@
-# Cân bằng phương trình hoá học
+# Chemical Equation Balancer
 
-Ứng dụng đồ hoạ viết bằng **Rust + Slint** giúp nhập phương trình hoá học, xem
-trước công thức được trình bày đẹp ngay khi gõ và nhận kết quả cân bằng chính
-xác kèm bảng kiểm chứng bảo toàn nguyên tố, điện tích.
+A desktop GUI application built with **Rust + Slint** for entering chemical
+equations, previewing richly formatted formulas as you type, and computing exact
+stoichiometric balances with full atom and charge conservation verification.
 
-## Tính năng
+## Features
 
-- **Xem trước trực tiếp**: công thức được định dạng Unicode (`H₂O`, `Fe³⁺`,
-  `SO₄²⁻`, `CuSO₄·5H₂O`) theo từng ký tự khi đang nhập; khi phương trình hợp lệ
-  sẽ hiển thị mũi tên và trạng thái đẹp mắt.
-- **Cân bằng chính xác**: số học hữu tỉ (`Rational`) kết hợp khử Gauss–Jordan để
-  tìm không gian nghiệm; hệ số luôn là bộ số nguyên dương nhỏ nhất.
-- **Hỗ trợ ion, electron và phản ứng oxi hoá – khử**: cân bằng cả nguyên tử lẫn
-  tổng điện tích hai vế (`Fe^3+ + e^- -> Fe^2+`,
+* **Live Formula Preview**: Formats formulas into clean Unicode (`H₂O`, `Fe³⁺`,
+  `SO₄²⁻`, `CuSO₄·5H₂O`) character by character while typing, rendering styled
+  arrows and status cues once the equation is valid.
+
+* **Exact Stoichiometric Solver**: Uses rational arithmetic (`Rational`) with
+  Gauss–Jordan elimination over the null space to produce the smallest positive
+  integer coefficients every time.
+
+* **Ions, Electrons & Redox Support**: Balances both element counts and net
+  electrical charge across both sides (`Fe^3+ + e^- -> Fe^2+`,
   `MnO4^- + Fe^2+ + H^+ -> Mn^2+ + Fe^3+ + H2O`).
-- **Phản ứng thuận nghịch** với `⇌` hoặc `<=>`.
-- **Ví dụ nhanh**: bấm một chip ví dụ để điền và cân bằng ngay.
-- **Bảng kiểm chứng** từng nguyên tố và dòng điện tích (nếu có).
-- **Sao chép** phương trình đã cân bằng vào bộ nhớ tạm chỉ với một cú bấm.
-- **Thông báo lỗi tiếng Việt** thân thiện kèm gợi ý sửa lỗi.
-- **Tăng tốc GPU, tự động dự phòng CPU**: ưu tiên renderer OpenGL (femtovg);
-  nếu máy không khởi tạo được OpenGL (máy ảo, thiếu driver…) sẽ tự chuyển sang
-  renderer phần mềm mà không cần cấu hình gì thêm.
-- **Giao diện sáng/tối theo hệ điều hành**: tự đổi bảng màu (kể cả màu hệ số và
-  mũi tên trong công thức) theo thiết lập sáng/tối của hệ thống, cập nhật ngay
-  khi hệ thống đổi giao diện.
 
-## Cú pháp nhập
+* **Reversible Reactions**: Supports equilibrium arrows via `⇌` or `<=>`.
 
-| Ý nghĩa | Cách viết |
-| --- | --- |
-| Mũi tên phản ứng | `->`, `→`, `=` |
-| Phản ứng thuận nghịch | `⇌`, `<=>` |
-| Nhóm nguyên tử | `Ca(OH)2`, `[Fe(CN)6]^3-`, `{...}` |
-| Trạng thái | `(s)`, `(l)`, `(g)`, `(aq)` đặt sau công thức |
-| Điện tích | `Fe^3+`, `SO4^2-`, `Fe³⁺`, `SO₄²⁻` |
-| Electron | `e^-` hoặc `e⁻` |
-| Tinh thể ngậm nước | `CuSO4·5H2O` (hoặc `*`, `.`) |
-| Chỉ số | `H2O` hoặc `H₂O` |
+* **Quick Example Chips**: Click an example chip to populate and solve a reaction
+  in one tap.
 
-Hệ số người dùng nhập (ví dụ `2H2 + O2`) sẽ được bỏ qua và tính lại; kết quả
-luôn là bộ hệ số nguyên dương nhỏ nhất.
+* **Conservation Breakdown**: Displays a per-element verification table along with
+  a net-charge row when applicable.
 
-## Chạy ứng dụng
+* **One-Click Copy**: Copies the balanced equation to the clipboard with a single
+  click.
 
-```bash
+* **Actionable Error Feedback**: Clear diagnostic error messages with practical
+  fix hints.
+
+* **GPU Acceleration with Automatic CPU Fallback**: Tries the OpenGL
+  (`femtovg`) renderer first; if OpenGL context creation fails (e.g., virtual
+  machines or missing graphics drivers), it automatically relaunches with Slint's
+  software renderer without manual configuration.
+
+* **OS Light/Dark Theme Sync**: Adapts color palettes—including coefficient and
+  arrow colors inside formatted equations—to the system theme and updates live
+  when the OS theme changes.
+
+## Input Syntax
+
+| Meaning | Syntax | 
+| ----- | ----- | 
+| Reaction arrow | `->`, `→`, `=` | 
+| Reversible reaction | `⇌`, `<=>` | 
+| Grouped polyatomic units | `Ca(OH)2`, `[Fe(CN)6]^3-`, `{...}` | 
+| Phase labels | `(s)`, `(l)`, `(g)`, `(aq)` placed after a formula | 
+| Charges | `Fe^3+`, `SO4^2-`, `Fe³⁺`, `SO₄²⁻` | 
+| Electrons | `e^-` or `e⁻` | 
+| Hydrates / adducts | `CuSO4·5H2O` (or `*`, `.`) | 
+| Subscripts | `H2O` or `H₂O` | 
+
+Any user-entered coefficients (such as `2H2 + O2`) are ignored and recomputed;
+output coefficients are always reduced to the smallest positive integers.
+
+## Running the App
+
+```
 cargo run --release
+
 ```
 
-Yêu cầu: Rust (edition 2024) và môi trường đồ hoạ Linux (X11/Wayland), macOS hoặc
-Windows. Ứng dụng thử khởi tạo **renderer GPU (femtovg/OpenGL)** trước; nếu
-không tạo được ngữ cảnh OpenGL, một tiến trình con khởi động lại bằng
-**renderer phần mềm (CPU)** của Slint nên vẫn chạy tốt trong máy ảo, container
-hoặc máy không có driver đồ hoạ.
+Requirements: Rust (edition 2024) and a graphical desktop environment on Linux
+(X11/Wayland), macOS, or Windows. The app attempts to initialize the **GPU
+renderer (`femtovg`/OpenGL)** first; if no OpenGL context can be created, a child
+process relaunches using Slint's **software (CPU) renderer**, keeping it usable
+in VMs, containers, or driver-constrained environments.
 
-Có thể ép chọn renderer bằng biến môi trường `SLINT_BACKEND` (khi đó bước thử
-tự động được bỏ qua), ví dụ:
+You can force a specific renderer with `SLINT_BACKEND` (bypassing automatic
+fallback), for example:
 
-```bash
-SLINT_BACKEND=winit-software cargo run --release   # luôn dùng CPU
-SLINT_BACKEND=winit-femtovg cargo run --release    # luôn thử OpenGL
+```
+SLINT_BACKEND=winit-software cargo run --release   # force CPU renderer
+SLINT_BACKEND=winit-femtovg cargo run --release    # force OpenGL renderer
+
 ```
 
-Giao diện sáng/tối tự động theo thiết lập của hệ điều hành (qua `Palette.color-scheme`
-của Slint).
+Light and dark appearance follows the OS setting automatically via Slint's
+`Palette.color-scheme`.
 
-## Kiến trúc
+## Architecture
 
 ```
 src/
-  main.rs                 Khởi chạy GPU trước, tự chuyển sang CPU khi OpenGL lỗi
-  lib.rs                  Khai báo module chemistry và ui
+  main.rs                 Launches GPU first, falls back to CPU when OpenGL fails
+  lib.rs                  Declares `chemistry` and `ui` modules
   chemistry/
-    mod.rs                Xuất các kiểu dùng chung
-    elements.rs           Bảng 118 nguyên tố, số hiệu nguyên tử
-    rational.rs           Số hữu tỉ chính xác, LCM
-    formula.rs            Công thức, trạng thái, điện tích, thành phần nguyên tố
-    equation.rs           Phương trình, chất, chiều mũi tên, tập nguyên tố
-    parser.rs             Bộ phân tích cú pháp (ASCII/Unicode, nhóm, ion, electron…)
-    balance.rs            Khử Gauss–Jordan, không gian nghiệm, kiểm chứng
-    display.rs            Định dạng Unicode, Markdown theo chế độ sáng/tối
-    error.rs              Lỗi phân tích cú pháp bằng tiếng Việt
+    mod.rs                Public re-exports for shared types
+    elements.rs           118-element table and atomic numbers
+    rational.rs           Exact rational arithmetic and LCM helpers
+    formula.rs            Formulas, phases, charges, and element composition
+    equation.rs           Equations, species, arrow direction, and element set
+    parser.rs             Parser (ASCII/Unicode, groups, ions, electrons, etc.)
+    balance.rs            Gauss–Jordan elimination, null space, and verification
+    display.rs            Unicode and theme-aware Slint Markdown formatting
+    error.rs              Parser error types and messages
   ui/
-    mod.rs                Cầu nối Rust <-> Slint: trạng thái, sự kiện, sao chép
+    mod.rs                Rust <-> Slint bridge: state, events, and clipboard
 ui/
-  app.slint               Cửa sổ chính AppWindow (chỉ giữ trạng thái hiển thị)
-  theme.slint             Bảng màu sáng/tối theo hệ thống, font Inter nhúng sẵn
-  types.slint             Struct dùng chung (BalanceRow)
-  components/             Các thành phần giao diện nhỏ, độc lập
-    header.slint          Tiêu đề + nhãn tính năng
-    input-card.slint      Ô nhập, xem trước trực tiếp, chip ví dụ
-    error-banner.slint    Thẻ báo lỗi
-    result-card.slint     Phương trình cân bằng + bảng kiểm chứng
-    tips-card.slint       Mẹo cú pháp
+  app.slint               Main `AppWindow` (view state only)
+  theme.slint             OS light/dark palette and bundled Inter fonts
+  types.slint             Shared UI structs (`BalanceRow`)
+  components/             Modular, self-contained UI components
+    header.slint          Title and feature badges
+    input-card.slint      Input field, live preview, and example chips
+    error-banner.slint    Error callout banner
+    result-card.slint     Balanced equation and conservation table
+    tips-card.slint       Syntax quick tips
     primary-button.slint, ghost-button.slint, copy-button.slint,
     example-chip.slint, check-icon.slint
-assets/fonts/             Font Inter (giấy phép OFL)
-build.rs                  Biên dịch ui/app.slint khi build
+assets/fonts/             Inter font family (OFL licensed)
+build.rs                  Compiles `ui/app.slint` at build time
+
 ```
 
-Luồng xử lý: giao diện Slint chỉ giữ trạng thái hiển thị (`input-text`,
-`preview`, `has-result`, `balanced-equation`, `balance-rows`…) và phát sự kiện
-(`input-edited`, `submit-requested`, `example-requested`, `copy-requested`…).
-Toàn bộ nghiệp vụ nằm trong Rust: `src/ui/mod.rs` gọi lõi `chemistry`, sau đó đẩy
-dữ liệu đã định dạng trở lại giao diện.
+Data flow: the Slint view layer holds display state only (`input-text`,
+`preview`, `has-result`, `balanced-equation`, `balance-rows`, etc.) and emits
+events (`input-edited`, `submit-requested`, `example-requested`,
+`copy-requested`, etc.). All domain logic lives in Rust: `src/ui/mod.rs` invokes
+the `chemistry` core and pushes formatted state back to the UI.
 
-## Kiểm thử
+## Testing
 
-```bash
+```
 cargo test
+
 ```
 
-Bộ kiểm thử bao gồm phân tích cú pháp, cân bằng (kể cả ion/electron, hệ vô định,
-trường hợp không có nghiệm dương), định dạng hiển thị, tính hợp lệ của Markdown
-Slint và các ví dụ nhanh trong giao diện.
+The test suite covers formula and equation parsing, balancing (including ions,
+electrons, underdetermined systems, and infeasible positive-coefficient cases),
+display formatting, Slint Markdown validity, and UI quick examples.
