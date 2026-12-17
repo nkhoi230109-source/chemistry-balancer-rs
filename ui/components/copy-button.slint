@@ -1,0 +1,73 @@
+// Nút sao chép phương trình, đổi trạng thái khi đã sao chép hoặc gặp lỗi.
+
+import { Theme } from "../theme.slint";
+import { CheckIcon } from "check-icon.slint";
+
+export component CopyButton inherits Rectangle {
+    in property <bool> copied: false;
+    in property <bool> failed: false;
+    callback clicked();
+
+    height: 36px;
+    width: 144px;
+    border-radius: 10px;
+    background: root.failed ? Theme.error-soft : (root.copied ? Theme.success-soft : (ta.pressed ? Theme.primary-soft : (ta.has-hover ? Theme.canvas : Theme.surface)));
+    border-width: 1px;
+    border-color: root.failed ? Theme.error-border : (root.copied ? Theme.success-border : (ta.has-hover ? Theme.primary-border : Theme.border-strong));
+
+    animate background { duration: 130ms; }
+    animate border-color { duration: 130ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    if root.copied && !root.failed : CheckIcon {
+        x: 15px;
+        y: 11px;
+        tint: Theme.success-dark;
+    }
+
+    if !root.copied && !root.failed : Path {
+        x: 14px;
+        y: 10px;
+        width: 16px;
+        height: 16px;
+        viewbox-width: 16;
+        viewbox-height: 16;
+        stroke: ta.has-hover ? Theme.ink : Theme.ink-secondary;
+        stroke-width: 1.6px;
+        stroke-line-cap: round;
+        stroke-line-join: round;
+        commands: "M 5.5 5.5 L 5.5 3 L 13 3 L 13 10.5 L 10.5 10.5 M 3 5.5 L 10.5 5.5 L 10.5 13 L 3 13 Z";
+    }
+
+    if root.failed : Text {
+        x: 13px;
+        y: 0;
+        width: 12px;
+        height: parent.height;
+        text: "!";
+        font-family: Theme.font-family;
+        font-size: 14px;
+        font-weight: 700;
+        color: Theme.error;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    Text {
+        x: root.failed ? 30px : 37px;
+        y: 0;
+        width: parent.width - (root.failed ? 38px : 48px);
+        height: parent.height;
+        text: root.failed ? "Lỗi sao chép" : (root.copied ? "Đã sao chép" : "Sao chép");
+        font-family: Theme.font-family;
+        font-size: 13px;
+        font-weight: 600;
+        color: root.failed ? Theme.error-title : (root.copied ? Theme.success-dark : Theme.ink);
+        horizontal-alignment: left;
+        vertical-alignment: center;
+    }
+}

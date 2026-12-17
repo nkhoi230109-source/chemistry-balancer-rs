@@ -1,0 +1,259 @@
+// Thẻ kết quả: phương trình đã cân bằng, nút sao chép và bảng kiểm chứng.
+
+import { Theme } from "../theme.slint";
+import { BalanceRow } from "../types.slint";
+import { CopyButton } from "copy-button.slint";
+
+export component ResultCard inherits Rectangle {
+    in property <styled-text> equation-text;
+    in property <[BalanceRow]> rows;
+    in property <bool> copied: false;
+    in property <bool> copy-failed: false;
+    callback copy-requested();
+
+    vertical-stretch: 0;
+    border-radius: 18px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.surface-shadow;
+
+    VerticalLayout {
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 20px;
+        padding-bottom: 20px;
+        spacing: 13px;
+
+        // Tiêu đề + nhãn trạng thái + nút sao chép
+        HorizontalLayout {
+            spacing: 10px;
+            cross-axis-alignment: center;
+            height: 36px;
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+                cross-axis-alignment: center;
+
+                Text {
+                    text: "Kết quả cân bằng";
+                    font-family: Theme.font-family;
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                }
+
+                Rectangle {
+                    height: 26px;
+                    width: pill-text.preferred-width + 34px;
+                    border-radius: 13px;
+                    background: Theme.success-soft;
+                    border-width: 1px;
+                    border-color: Theme.success-border;
+
+                    Text {
+                        x: 10px;
+                        y: 0;
+                        height: parent.height;
+                        text: "✓";
+                        font-family: Theme.font-family;
+                        font-size: 11px;
+                        font-weight: 700;
+                        color: Theme.success-dark;
+                        vertical-alignment: center;
+                    }
+
+                    pill-text := Text {
+                        x: 23px;
+                        y: 0;
+                        height: parent.height;
+                        text: "ĐÃ CÂN BẰNG";
+                        font-family: Theme.font-family;
+                        font-size: 10.5px;
+                        font-weight: 700;
+                        letter-spacing: 0.7px;
+                        color: Theme.success-dark;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            CopyButton {
+                copied: root.copied;
+                failed: root.copy-failed;
+                clicked => { root.copy-requested(); }
+            }
+        }
+
+        // Phương trình đẹp, căn giữa
+        Rectangle {
+            border-radius: 14px;
+            background: Theme.equation-gradient;
+            border-width: 1px;
+            border-color: Theme.equation-border;
+
+            VerticalLayout {
+                padding-left: 24px;
+                padding-right: 24px;
+                padding-top: 18px;
+                padding-bottom: 18px;
+                alignment: center;
+
+                StyledText {
+                    text: root.equation-text;
+                    default-font-family: Theme.font-family;
+                    default-font-size: 28px;
+                    default-color: Theme.ink;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // Tiêu đề bảng kiểm chứng
+        HorizontalLayout {
+            alignment: space-between;
+            cross-axis-alignment: center;
+
+            Text {
+                text: "KIỂM CHỨNG BẢO TOÀN";
+                font-family: Theme.font-family;
+                font-size: 11.5px;
+                font-weight: 700;
+                letter-spacing: 1px;
+                color: Theme.ink-secondary;
+            }
+
+            Text {
+                text: "Cân bằng nguyên tố & điện tích";
+                font-family: Theme.font-family;
+                font-size: 12px;
+                color: Theme.muted;
+            }
+        }
+
+        // Bảng kiểm chứng
+        Rectangle {
+            border-radius: 12px;
+            border-width: 1px;
+            border-color: Theme.border;
+            clip: true;
+
+            VerticalLayout {
+                Rectangle {
+                    height: 32px;
+                    background: Theme.canvas;
+
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 18px;
+                        spacing: 8px;
+
+                        Text {
+                            text: "NGUYÊN TỐ";
+                            horizontal-stretch: 1.4;
+                            font-family: Theme.font-family;
+                            font-size: 10.5px;
+                            font-weight: 700;
+                            letter-spacing: 0.8px;
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "VẾ TRÁI";
+                            horizontal-stretch: 1;
+                            font-family: Theme.font-family;
+                            font-size: 10.5px;
+                            font-weight: 700;
+                            letter-spacing: 0.8px;
+                            color: Theme.muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "VẾ PHẢI";
+                            horizontal-stretch: 1;
+                            font-family: Theme.font-family;
+                            font-size: 10.5px;
+                            font-weight: 700;
+                            letter-spacing: 0.8px;
+                            color: Theme.muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "KẾT QUẢ";
+                            horizontal-stretch: 0.9;
+                            font-family: Theme.font-family;
+                            font-size: 10.5px;
+                            font-weight: 700;
+                            letter-spacing: 0.8px;
+                            color: Theme.muted;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                for row[index] in root.rows : Rectangle {
+                    height: 36px;
+                    background: Theme.surface;
+
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 18px;
+                        spacing: 8px;
+
+                        Text {
+                            text: row.label;
+                            horizontal-stretch: 1.4;
+                            font-family: Theme.font-family;
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: Theme.ink;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: row.left;
+                            horizontal-stretch: 1;
+                            font-family: Theme.font-family;
+                            font-size: 14px;
+                            color: Theme.ink-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: row.right;
+                            horizontal-stretch: 1;
+                            font-family: Theme.font-family;
+                            font-size: 14px;
+                            color: Theme.ink-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        Text {
+                            text: "✓ Khớp";
+                            horizontal-stretch: 0.9;
+                            font-family: Theme.font-family;
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: Theme.success-dark;
+                            horizontal-alignment: right;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    if index < root.rows.length - 1 : Rectangle {
+                        y: parent.height - 1px;
+                        width: parent.width;
+                        height: 1px;
+                        background: Theme.border;
+                    }
+                }
+            }
+        }
+    }
+}

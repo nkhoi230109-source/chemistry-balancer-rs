@@ -1,0 +1,202 @@
+// Thẻ nhập phương trình: ô nhập, nút cân bằng, xem trước trực tiếp và ví dụ nhanh.
+
+import { Theme } from "../theme.slint";
+import { PrimaryButton } from "primary-button.slint";
+import { GhostButton } from "ghost-button.slint";
+import { ExampleChip } from "example-chip.slint";
+
+export component InputCard inherits Rectangle {
+    in-out property <string> text;
+    in property <styled-text> preview;
+    in property <bool> has-error: false;
+
+    callback edited();
+    callback submitted();
+    callback cleared();
+    callback example-selected(string);
+
+    vertical-stretch: 0;
+    border-radius: 18px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.surface-shadow;
+
+    VerticalLayout {
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 20px;
+        padding-bottom: 20px;
+        spacing: 12px;
+
+        // Nhãn và gợi ý phím tắt
+        HorizontalLayout {
+            alignment: space-between;
+            cross-axis-alignment: center;
+
+            Text {
+                text: "PHƯƠNG TRÌNH CẦN CÂN BẰNG";
+                font-family: Theme.font-family;
+                font-size: 12px;
+                font-weight: 700;
+                letter-spacing: 1.1px;
+                color: Theme.ink-secondary;
+            }
+
+            Text {
+                text: "Nhấn Enter để cân bằng";
+                font-family: Theme.font-family;
+                font-size: 12px;
+                color: Theme.muted;
+            }
+        }
+
+        // Ô nhập + nút xoá + nút cân bằng
+        HorizontalLayout {
+            spacing: 10px;
+            height: 54px;
+            cross-axis-alignment: center;
+
+            Rectangle {
+                horizontal-stretch: 1;
+                height: 54px;
+                border-radius: 12px;
+                background: root.has-error ? Theme.error-soft : (input.has-focus ? Theme.surface : Theme.canvas);
+                border-width: input.has-focus ? 2px : 1px;
+                border-color: root.has-error ? Theme.error : (input.has-focus ? Theme.primary : Theme.border-strong);
+
+                animate background { duration: 120ms; }
+                animate border-color { duration: 120ms; }
+
+                input := TextInput {
+                    x: 16px;
+                    y: 0;
+                    width: parent.width - 32px;
+                    height: parent.height;
+                    text <=> root.text;
+                    font-family: Theme.font-family;
+                    font-size: 19px;
+                    font-weight: 500;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.edited(); }
+                    accepted => { root.submitted(); }
+                }
+
+                if root.text == "" : Text {
+                    x: 16px;
+                    y: 0;
+                    width: parent.width - 32px;
+                    height: parent.height;
+                    text: "Nhập phương trình, ví dụ: Fe + O2 -> Fe2O3";
+                    font-family: Theme.font-family;
+                    font-size: 16px;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                    wrap: no-wrap;
+                }
+            }
+
+            if root.text != "" : GhostButton {
+                label: "Xoá";
+                clicked => { root.cleared(); }
+            }
+
+            PrimaryButton {
+                label: "Cân bằng";
+                clicked => { root.submitted(); }
+            }
+        }
+
+        // Xem trước công thức đẹp ngay khi gõ
+        Rectangle {
+            border-radius: 12px;
+            background: Theme.preview-gradient;
+            border-width: 1px;
+            border-color: Theme.primary-border;
+
+            VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-top: 10px;
+                padding-bottom: 12px;
+                spacing: 4px;
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    cross-axis-alignment: center;
+
+                    Rectangle {
+                        width: 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: Theme.primary;
+                    }
+
+                    Text {
+                        text: "XEM TRƯỚC CÔNG THỨC";
+                        font-family: Theme.font-family;
+                        font-size: 10.5px;
+                        font-weight: 700;
+                        letter-spacing: 1.1px;
+                        color: Theme.primary-dark;
+                    }
+                }
+
+                if root.text == "" : Text {
+                    text: "Công thức sẽ được hiển thị đẹp tại đây khi bạn nhập.";
+                    font-family: Theme.font-family;
+                    font-size: 14px;
+                    color: Theme.muted;
+                    wrap: word-wrap;
+                }
+
+                if root.text != "" : StyledText {
+                    text: root.preview;
+                    default-font-family: Theme.font-family;
+                    default-font-size: 22px;
+                    default-color: Theme.ink;
+                    horizontal-alignment: left;
+                }
+            }
+        }
+
+        // Hàng ví dụ nhanh
+        HorizontalLayout {
+            spacing: 8px;
+            cross-axis-alignment: center;
+
+            Text {
+                text: "Ví dụ nhanh";
+                font-family: Theme.font-family;
+                font-size: 12px;
+                font-weight: 600;
+                color: Theme.muted;
+            }
+
+            ExampleChip {
+                label: "CH₄ + O₂ → CO₂ + H₂O";
+                clicked => { root.example-selected("CH4 + O2 -> CO2 + H2O"); }
+            }
+            ExampleChip {
+                label: "Fe + O₂ → Fe₂O₃";
+                clicked => { root.example-selected("Fe + O2 -> Fe2O3"); }
+            }
+            ExampleChip {
+                label: "KClO₃ → KCl + O₂";
+                clicked => { root.example-selected("KClO3 -> KCl + O2"); }
+            }
+            ExampleChip {
+                label: "Fe³⁺ + e⁻ → Fe²⁺";
+                clicked => { root.example-selected("Fe^3+ + e^- -> Fe^2+"); }
+            }
+            ExampleChip {
+                label: "CuSO₄·5H₂O → CuSO₄ + H₂O";
+                clicked => { root.example-selected("CuSO4·5H2O -> CuSO4 + H2O"); }
+            }
+        }
+    }
+}

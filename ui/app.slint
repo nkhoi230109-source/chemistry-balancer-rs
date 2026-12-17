@@ -1,0 +1,99 @@
+// Cửa sổ chính của ứng dụng Cân bằng phương trình hoá học.
+// Giao diện chỉ giữ trạng thái hiển thị; toàn bộ logic nằm trong Rust.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { BalanceRow } from "types.slint";
+import { AppHeader } from "components/header.slint";
+import { InputCard } from "components/input-card.slint";
+import { ErrorBanner } from "components/error-banner.slint";
+import { ResultCard } from "components/result-card.slint";
+import { TipsCard } from "components/tips-card.slint";
+
+export component AppWindow inherits Window {
+    title: "Cân bằng phương trình hoá học";
+    preferred-width: 1120px;
+    preferred-height: 820px;
+    min-width: 1024px;
+    min-height: 720px;
+    background: Theme.bg;
+    default-font-family: Theme.font-family;
+    default-font-size: 14px;
+
+    // Trạng thái hiển thị do Rust điều khiển
+    in-out property <string> input-text;
+    in property <styled-text> preview;
+    in property <bool> has-error: false;
+    in property <string> error-title;
+    in property <string> error-message;
+    in property <string> error-hint;
+    in property <bool> has-result: false;
+    in property <styled-text> balanced-equation;
+    in property <[BalanceRow]> balance-rows;
+    in property <bool> copied: false;
+    in property <bool> copy-failed: false;
+
+    // Mẹo cú pháp luôn hiển thị khi chưa có kết quả (kể cả lúc báo lỗi).
+    property <bool> show-tips: !root.has-result;
+
+    // Trạng thái giao diện sáng/tối theo hệ điều hành (Rust cần biết để chọn
+    // màu chữ cho các đoạn Markdown trong công thức).
+    in property <bool> dark-mode: Theme.dark;
+    callback theme-changed();
+
+    // Sự kiện gửi lên Rust
+    callback input-edited();
+    callback submit-requested();
+    callback clear-requested();
+    callback example-requested(string);
+    callback copy-requested();
+
+    // Thuộc tính chỉ đọc phục vụ kiểm tra kích thước vùng cuộn trong test
+    out property <length> page-content-height: page-scroll.content-height;
+    out property <length> page-visible-height: page-scroll.visible-height;
+    out property <length> page-content-y: page-scroll.content-y;
+
+    changed dark-mode => { root.theme-changed(); }
+
+    // Cuộn toàn bộ nội dung khi phương trình hoặc bảng kiểm chứng dài vượt chiều cao cửa sổ.
+    page-scroll := ScrollView {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            padding-left: 28px;
+            padding-right: 28px;
+            padding-top: 22px;
+            padding-bottom: 22px;
+            spacing: 14px;
+
+            AppHeader {}
+
+            InputCard {
+                text <=> root.input-text;
+                preview: root.preview;
+                has-error: root.has-error && !root.has-result;
+                edited => { root.input-edited(); }
+                submitted => { root.submit-requested(); }
+                cleared => { root.clear-requested(); }
+                example-selected(raw) => { root.example-requested(raw); }
+            }
+
+            if root.has-error : ErrorBanner {
+                title: root.error-title;
+                message: root.error-message;
+                hint: root.error-hint;
+            }
+
+            if root.has-result : ResultCard {
+                equation-text: root.balanced-equation;
+                rows: root.balance-rows;
+                copied: root.copied;
+                copy-failed: root.copy-failed;
+                copy-requested => { root.copy-requested(); }
+            }
+
+            if root.show-tips : TipsCard {}
+        }
+    }
+}

@@ -1,0 +1,97 @@
+// Phần tiêu đề ứng dụng: biểu tượng, tên ứng dụng và nhãn tính năng.
+
+import { Theme } from "../theme.slint";
+
+component FeatureBadge inherits Rectangle {
+    in property <string> label;
+
+    height: 28px;
+    width: badge-text.preferred-width + 34px;
+    border-radius: 14px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    Rectangle {
+        x: 12px;
+        y: 11px;
+        width: 6px;
+        height: 6px;
+        border-radius: 3px;
+        background: Theme.primary;
+    }
+
+    badge-text := Text {
+        x: 24px;
+        y: 0;
+        height: parent.height;
+        text: root.label;
+        font-family: Theme.font-family;
+        font-size: 12px;
+        font-weight: 500;
+        color: Theme.ink-secondary;
+        vertical-alignment: center;
+    }
+}
+
+export component AppHeader inherits Rectangle {
+    height: 50px;
+    background: transparent;
+    vertical-stretch: 0;
+
+    HorizontalLayout {
+        spacing: 14px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 46px;
+            height: 46px;
+            border-radius: 14px;
+            background: Theme.brand-gradient;
+            drop-shadow-blur: 14px;
+            drop-shadow-offset-y: 5px;
+            drop-shadow-color: Theme.brand-glow;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "H₂O";
+                font-family: Theme.font-family;
+                font-size: 15px;
+                font-weight: 700;
+                color: Theme.on-primary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+
+            Text {
+                text: "Cân bằng phương trình hoá học";
+                font-family: Theme.font-family;
+                font-size: 23px;
+                font-weight: 700;
+                color: Theme.ink;
+            }
+
+            Text {
+                text: "Nhập phương trình, xem công thức đẹp và nhận kết quả chính xác.";
+                font-family: Theme.font-family;
+                font-size: 13px;
+                color: Theme.ink-secondary;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            cross-axis-alignment: center;
+
+            FeatureBadge { label: "Số học chính xác"; }
+            FeatureBadge { label: "Hỗ trợ điện tích"; }
+        }
+    }
+}

@@ -1,0 +1,37 @@
+// Nút phụ dạng viền nhẹ: "Xoá".
+
+import { Theme } from "../theme.slint";
+
+export component GhostButton inherits Rectangle {
+    in property <string> label;
+    callback clicked();
+
+    height: 54px;
+    width: label-text.preferred-width + 36px;
+    border-radius: 12px;
+    background: ta.pressed ? Theme.primary-soft-strong : (ta.has-hover ? Theme.canvas : Theme.surface);
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.border-strong : Theme.border;
+
+    animate background { duration: 110ms; }
+    animate border-color { duration: 110ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    label-text := Text {
+        x: 18px;
+        y: 0;
+        width: parent.width - 36px;
+        height: parent.height;
+        text: root.label;
+        font-family: Theme.font-family;
+        font-size: 14px;
+        font-weight: 600;
+        color: Theme.ink-secondary;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

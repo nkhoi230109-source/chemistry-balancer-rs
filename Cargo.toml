@@ -1,0 +1,27 @@
+[package]
+name = "chemistry_balancer"
+version = "0.1.0"
+edition = "2024"
+description = "Ứng dụng cân bằng phương trình hoá học với giao diện đồ hoạ Slint"
+license = "MIT"
+
+[dependencies]
+# Biên dịch cả renderer GPU (femtovg/OpenGL) lẫn renderer phần mềm (CPU).
+# Ứng dụng thử GPU trước, nếu không khởi tạo được thì tự chuyển sang CPU
+# (xem src/main.rs), nhờ đó chạy được trên mọi máy kể cả VM không có OpenGL.
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "accessibility",
+] }
+arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[profile.release]
+lto = "thin"
+strip = true

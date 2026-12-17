@@ -1,0 +1,202 @@
+// Thẻ hướng dẫn cú pháp hiển thị khi chưa có kết quả.
+
+import { Theme } from "../theme.slint";
+
+component TipTile inherits Rectangle {
+    in property <string> syntax;
+    in property <string> title;
+    in property <string> description;
+
+    horizontal-stretch: 1;
+    border-radius: 14px;
+    background: Theme.tile-bg;
+    border-width: 1px;
+    border-color: Theme.tile-border;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 9px;
+        alignment: center;
+
+        HorizontalLayout {
+            spacing: 10px;
+            cross-axis-alignment: center;
+
+            Rectangle {
+                width: syntax-text.preferred-width + 22px;
+                height: 28px;
+                border-radius: 9px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.primary-border;
+
+                syntax-text := Text {
+                    x: 11px;
+                    y: 0;
+                    width: parent.width - 22px;
+                    height: parent.height;
+                    text: root.syntax;
+                    font-family: Theme.font-family;
+                    font-size: 12.5px;
+                    font-weight: 600;
+                    color: Theme.primary-dark;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: root.title;
+                font-family: Theme.font-family;
+                font-size: 15px;
+                font-weight: 600;
+                color: Theme.ink;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.description;
+            font-family: Theme.font-family;
+            font-size: 13px;
+            color: Theme.ink-secondary;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component TipsCard inherits Rectangle {
+    vertical-stretch: 1;
+    border-radius: 18px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.surface-shadow;
+
+    VerticalLayout {
+        padding-left: 22px;
+        padding-right: 22px;
+        padding-top: 20px;
+        padding-bottom: 20px;
+        spacing: 14px;
+
+        HorizontalLayout {
+            spacing: 10px;
+            cross-axis-alignment: center;
+
+            Rectangle {
+                width: 28px;
+                height: 28px;
+                border-radius: 9px;
+                background: Theme.primary-soft;
+
+                Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: "?";
+                    font-family: Theme.font-family;
+                    font-size: 15px;
+                    font-weight: 700;
+                    color: Theme.primary-dark;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: "Mẹo nhập phương trình";
+                font-family: Theme.font-family;
+                font-size: 17px;
+                font-weight: 700;
+                color: Theme.ink;
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+
+            Text {
+                text: "Bấm vào một ví dụ phía trên để dùng ngay";
+                font-family: Theme.font-family;
+                font-size: 12px;
+                color: Theme.muted;
+                vertical-alignment: center;
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            TipTile {
+                syntax: "A + B → C";
+                title: "Mũi tên & dấu cộng";
+                description: "Dùng → hoặc dấu = giữa hai vế; ⇌ cho phản ứng thuận nghịch. Các chất ngăn cách bằng dấu +.";
+            }
+            TipTile {
+                syntax: "Ca(OH)2";
+                title: "Nhóm nguyên tử & trạng thái";
+                description: "Nhóm lồng nhau trong (), [] hoặc {}; thêm (s), (l), (g), (aq) sau công thức nếu cần.";
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 14px;
+            vertical-stretch: 1;
+
+            TipTile {
+                syntax: "Fe^3+   e^-";
+                title: "Điện tích & electron";
+                description: "Viết Fe^3+, SO4^2- hoặc Fe³⁺, SO₄²⁻; electron là e^- hoặc e⁻.";
+            }
+            TipTile {
+                syntax: "CuSO4·5H2O";
+                title: "Tinh thể ngậm nước";
+                description: "Dùng dấu · (hoặc * / .) trước phần nước, ví dụ CuSO4·5H2O.";
+            }
+        }
+
+        Rectangle {
+            height: 42px;
+            border-radius: 12px;
+            background: Theme.preview-gradient;
+            border-width: 1px;
+            border-color: Theme.primary-border;
+
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                spacing: 8px;
+                cross-axis-alignment: center;
+
+                Rectangle {
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: Theme.primary;
+                }
+
+                Text {
+                    text: "Hệ số bạn nhập sẽ được tự động tính lại — kết quả luôn là bộ hệ số nguyên dương nhỏ nhất.";
+                    font-family: Theme.font-family;
+                    font-size: 13px;
+                    font-weight: 500;
+                    color: Theme.primary-dark;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+
+                Text {
+                    text: "Hỗ trợ hoá học phổ thông & nâng cao";
+                    font-family: Theme.font-family;
+                    font-size: 12px;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+    }
+}

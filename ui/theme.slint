@@ -1,0 +1,70 @@
+// Bảng màu, kiểu chữ và bo góc dùng chung cho toàn bộ giao diện.
+// Chế độ sáng/tối tự động theo hệ điều hành qua Palette.color-scheme (cập nhật
+// trực tiếp khi hệ thống đổi giao diện). Font Inter được nhúng khi biên dịch.
+
+import { Palette } from "std-widgets.slint";
+
+import "../assets/fonts/Inter-Regular.ttf";
+import "../assets/fonts/Inter-Medium.ttf";
+import "../assets/fonts/Inter-SemiBold.ttf";
+import "../assets/fonts/Inter-Bold.ttf";
+
+export global Theme {
+    out property <string> font-family: "Inter";
+
+    // true khi hệ điều hành đang dùng giao diện tối.
+    out property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    // Nền và bề mặt
+    out property <color> bg: dark ? #0D1420 : #F2F5FA;
+    out property <color> surface: dark ? #151E2D : #FFFFFF;
+    out property <color> canvas: dark ? #1A2435 : #F7F9FC;
+    out property <color> border: dark ? #263347 : #E4E9F1;
+    out property <color> border-strong: dark ? #34465F : #D3DBE7;
+    out property <color> tile-bg: dark ? #182233 : #F8FAFD;
+    out property <color> tile-border: dark ? #243149 : #E8EEF6;
+    out property <color> surface-shadow: dark ? #00000066 : #16243D0D;
+
+    // Chữ
+    out property <color> ink: dark ? #EAF1F8 : #10203A;
+    out property <color> ink-secondary: dark ? #A9B8CC : #52627A;
+    out property <color> muted: dark ? #8496AD : #8492A6;
+
+    // Màu nhấn chính (xanh ngọc)
+    out property <color> primary: dark ? #0E9483 : #0E8F7E;
+    out property <color> primary-hover: dark ? #14A896 : #0B7C6D;
+    out property <color> primary-pressed: dark ? #0B7D6F : #09675B;
+    // Màu chữ nhấn đọc được trên nền mềm / nền chuyển sắc ở từng chế độ.
+    out property <color> primary-dark: dark ? #5FD6C4 : #0A695D;
+    out property <color> primary-soft: dark ? #12302C : #E8F6F3;
+    out property <color> primary-soft-strong: dark ? #183C36 : #D5EFEA;
+    out property <color> primary-border: dark ? #1F4B44 : #BFE5DE;
+    out property <color> on-primary: #FFFFFF;
+    // Bóng đổ màu cho nút chính / biểu tượng thương hiệu.
+    out property <color> brand-glow: dark ? #00000059 : #0B7A6B38;
+    // Nền chuyển sắc biểu tượng ứng dụng (giữ nguyên bản sắc ở cả hai chế độ).
+    out property <brush> brand-gradient: @linear-gradient(135deg, #17AD9A 0%, #0B7A6B 100%);
+
+    // Nền chuyển sắc cho vùng xem trước và kết quả
+    out property <brush> preview-gradient: dark
+        ? @linear-gradient(120deg, #10231F 0%, #131D2D 100%)
+        : @linear-gradient(120deg, #F1FAF8 0%, #F5F9FF 100%);
+    out property <brush> equation-gradient: dark
+        ? @linear-gradient(120deg, #10261F 0%, #131F32 100%)
+        : @linear-gradient(120deg, #EFF9F6 0%, #F2F7FF 100%);
+    out property <color> equation-border: dark ? #1F4B44 : #D8EBE6;
+
+    // Trạng thái thành công
+    out property <color> success: dark ? #2BC48A : #0E9F6E;
+    out property <color> success-dark: dark ? #5BE0AE : #087A54;
+    out property <color> success-soft: dark ? #102E24 : #E8F8F1;
+    out property <color> success-border: dark ? #1D4A39 : #BFE9D8;
+
+    // Trạng thái lỗi
+    out property <color> error: dark ? #F87171 : #C2413A;
+    out property <color> error-title: dark ? #FFB4AB : #8E2A23;
+    out property <color> error-muted: dark ? #E39B94 : #9A4D45;
+    out property <color> error-soft: dark ? #2A1719 : #FDF3F2;
+    out property <color> error-border: dark ? #5A2A2C : #F6D2CF;
+    out property <color> error-icon-bg: dark ? #3D2022 : #FADFDC;
+}

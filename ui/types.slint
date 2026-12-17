@@ -1,0 +1,11 @@
+// Các kiểu dữ liệu trao đổi giữa Rust và Slint.
+
+/// Một dòng trong bảng kiểm chứng bảo toàn.
+export struct BalanceRow {
+    /// Tên nguyên tố hoặc "Điện tích".
+    label: string,
+    /// Giá trị ở vế trái (đã định dạng).
+    left: string,
+    /// Giá trị ở vế phải (đã định dạng).
+    right: string,
+}

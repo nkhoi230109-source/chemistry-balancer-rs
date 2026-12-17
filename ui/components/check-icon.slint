@@ -1,0 +1,18 @@
+// Biểu tượng dấu tích vẽ bằng vector, sắc nét ở mọi kích thước.
+
+import { Theme } from "../theme.slint";
+
+export component CheckIcon inherits Path {
+    in property <color> tint: Theme.success;
+    in property <length> icon-size: 14px;
+
+    width: root.icon-size;
+    height: root.icon-size;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke: root.tint;
+    stroke-width: 2.2px;
+    stroke-line-cap: round;
+    stroke-line-join: round;
+    commands: "M 2.5 8.5 L 6.5 12.5 L 13.5 4";
+}

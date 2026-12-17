@@ -1,0 +1,72 @@
+// Thẻ thông báo lỗi thân thiện khi chưa đọc được hoặc chưa cân bằng được.
+
+import { Theme } from "../theme.slint";
+
+export component ErrorBanner inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> hint;
+
+    vertical-stretch: 0;
+    border-radius: 16px;
+    background: Theme.error-soft;
+    border-width: 1px;
+    border-color: Theme.error-border;
+
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        padding-top: 14px;
+        padding-bottom: 14px;
+        spacing: 12px;
+        cross-axis-alignment: start;
+
+        Rectangle {
+            width: 34px;
+            height: 34px;
+            border-radius: 17px;
+            background: Theme.error-icon-bg;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: "!";
+                font-family: Theme.font-family;
+                font-size: 18px;
+                font-weight: 700;
+                color: Theme.error;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 3px;
+
+            Text {
+                text: root.title;
+                font-family: Theme.font-family;
+                font-size: 15px;
+                font-weight: 700;
+                color: Theme.error-title;
+            }
+
+            Text {
+                text: root.message;
+                font-family: Theme.font-family;
+                font-size: 13.5px;
+                color: Theme.error-title;
+                wrap: word-wrap;
+            }
+
+            if root.hint != "" : Text {
+                text: root.hint;
+                font-family: Theme.font-family;
+                font-size: 12.5px;
+                color: Theme.error-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
