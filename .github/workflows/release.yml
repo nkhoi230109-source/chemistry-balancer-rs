@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          # Kiểm tra lại tên file binary thật sự trong target/release/ (ví dụ chemistry_balancer hoặc chemistry-balancer-rs)
+          # Sửa BIN_NAME nếu tên file binary trong target/release/ khác chemistry_balancer
           BIN_NAME="chemistry_balancer"
           APP_NAME="chemistry_balancer"
           APP_DIR="AppDir"
@@ -67,7 +67,7 @@ jobs:
             cp -r assets "$APP_DIR/usr/bin/"
           fi
 
-          cat <<EOF > "$APP_DIR/usr/share/applications/${APP_NAME}.desktop"
+          cat <<DESKTOP_EOF > "$APP_DIR/usr/share/applications/${APP_NAME}.desktop"
           [Desktop Entry]
           Type=Application
           Name=Chemistry Balancer
@@ -75,7 +75,7 @@ jobs:
           Icon=$APP_NAME
           Categories=Science;Education;
           Terminal=false
-          EOF
+          DESKTOP_EOF
 
           cp "$APP_DIR/usr/share/applications/${APP_NAME}.desktop" "$APP_DIR/${APP_NAME}.desktop"
 
@@ -83,19 +83,38 @@ jobs:
             cp "assets/icon.png" "$APP_DIR/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
             cp "assets/icon.png" "$APP_DIR/${APP_NAME}.png"
           else
-            python3 -c 'from PIL import Image; img = Image.new("RGBA", (256, 256), (30, 64, 175, 255)); img.save("app_icon_tmp.png")'
+            python3 - <<'PYEOF'
+          import struct, zlib
+
+          w, h = 256, 256
+          raw = b"".join(b"\x00" + b"\x1e\x40\xaf\xff" * w for _ in range(h))
+
+          def chunk(tag, data):
+              crc = zlib.crc32(tag + data) & 0xffffffff
+              return struct.pack("!I", len(data)) + tag + data + struct.pack("!I", crc)
+
+          ihdr = struct.pack("!IIBBBBB", w, h, 8, 6, 0, 0, 0)
+          png = (
+              b"\x89PNG\r\n\x1a\n"
+              + chunk(b"IHDR", ihdr)
+              + chunk(b"IDAT", zlib.compress(raw, level=9))
+              + chunk(b"IEND", b"")
+          )
+          with open("app_icon_tmp.png", "wb") as f:
+              f.write(png)
+          PYEOF
             cp app_icon_tmp.png "$APP_DIR/usr/share/icons/hicolor/256x256/apps/${APP_NAME}.png"
             cp app_icon_tmp.png "$APP_DIR/${APP_NAME}.png"
             rm -f app_icon_tmp.png
           fi
 
-          cat <<EOF > "$APP_DIR/AppRun"
+          cat <<APPRUN_EOF > "$APP_DIR/AppRun"
           #!/usr/bin/env bash
           set -e
           HERE="\$(dirname "\$(readlink -f "\${0}")")"
           cd "\$HERE/usr/bin"
           exec "\$HERE/usr/bin/$APP_NAME" "\$@"
-          EOF
+          APPRUN_EOF
           chmod +x "$APP_DIR/AppRun"
 
           ARCH=x86_64 ./appimagetool --appimage-extract-and-run "$APP_DIR" "Chemistry_Balancer-${GITHUB_REF_NAME}-x86_64.AppImage"
