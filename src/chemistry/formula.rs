@@ -84,11 +84,7 @@ impl Formula {
     }
 }
 
-fn accumulate_items(
-    items: &[FormulaItem],
-    multiplier: i128,
-    result: &mut BTreeMap<String, i128>,
-) {
+fn accumulate_items(items: &[FormulaItem], multiplier: i128, result: &mut BTreeMap<String, i128>) {
     for item in items {
         match item {
             FormulaItem::Element { symbol, count } => {

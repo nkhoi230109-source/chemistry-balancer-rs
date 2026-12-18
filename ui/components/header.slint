@@ -1,41 +1,44 @@
-// Phần tiêu đề ứng dụng: biểu tượng, tên ứng dụng và nhãn tính năng.
+// Phần tiêu đề ứng dụng: biểu tượng, tên ứng dụng và thanh chuyển chế độ.
 
 import { Theme } from "../theme.slint";
 
-component FeatureBadge inherits Rectangle {
+component NavTab inherits Rectangle {
     in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
 
-    height: 28px;
-    width: badge-text.preferred-width + 34px;
-    border-radius: 14px;
-    background: Theme.surface;
-    border-width: 1px;
-    border-color: Theme.border;
+    height: 34px;
+    width: tab-text.preferred-width + 28px;
+    border-radius: 10px;
+    background: root.active ? Theme.primary : (ta.has-hover ? Theme.primary-soft : transparent);
 
-    Rectangle {
-        x: 12px;
-        y: 11px;
-        width: 6px;
-        height: 6px;
-        border-radius: 3px;
-        background: Theme.primary;
+    animate background { duration: 120ms; }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
     }
 
-    badge-text := Text {
-        x: 24px;
+    tab-text := Text {
+        x: 14px;
         y: 0;
+        width: parent.width - 28px;
         height: parent.height;
         text: root.label;
         font-family: Theme.font-family;
-        font-size: 12px;
-        font-weight: 500;
-        color: Theme.ink-secondary;
+        font-size: 13px;
+        font-weight: root.active ? 700 : 600;
+        color: root.active ? Theme.on-primary : (ta.has-hover ? Theme.primary-dark : Theme.ink-secondary);
+        horizontal-alignment: center;
         vertical-alignment: center;
     }
 }
 
 export component AppHeader inherits Rectangle {
-    height: 50px;
+    in-out property <int> active-tab: 0;
+    callback tab-selected(int);
+
+    height: 52px;
     background: transparent;
     vertical-stretch: 0;
 
@@ -73,25 +76,52 @@ export component AppHeader inherits Rectangle {
             Text {
                 text: "Cân bằng phương trình hoá học";
                 font-family: Theme.font-family;
-                font-size: 23px;
+                font-size: 22px;
                 font-weight: 700;
                 color: Theme.ink;
             }
 
             Text {
-                text: "Nhập phương trình, xem công thức đẹp và nhận kết quả chính xác.";
+                text: "Số học chính xác · Giải thích Gauss–Jordan · Bảng tuần hoàn 118 nguyên tố";
                 font-family: Theme.font-family;
-                font-size: 13px;
+                font-size: 12.5px;
                 color: Theme.ink-secondary;
             }
         }
 
-        HorizontalLayout {
-            spacing: 8px;
-            cross-axis-alignment: center;
+        Rectangle {
+            height: 42px;
+            border-radius: 13px;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: 12px;
+            drop-shadow-offset-y: 3px;
+            drop-shadow-color: Theme.surface-shadow;
 
-            FeatureBadge { label: "Số học chính xác"; }
-            FeatureBadge { label: "Hỗ trợ điện tích"; }
+            HorizontalLayout {
+                padding: 4px;
+                spacing: 4px;
+                cross-axis-alignment: center;
+
+                NavTab {
+                    label: "Cân bằng phương trình";
+                    active: root.active-tab == 0;
+                    clicked => {
+                        root.active-tab = 0;
+                        root.tab-selected(0);
+                    }
+                }
+
+                NavTab {
+                    label: "Bảng tuần hoàn";
+                    active: root.active-tab == 1;
+                    clicked => {
+                        root.active-tab = 1;
+                        root.tab-selected(1);
+                    }
+                }
+            }
         }
     }
 }

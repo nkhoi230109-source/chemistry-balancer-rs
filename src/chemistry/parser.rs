@@ -417,7 +417,10 @@ impl Parser {
                         self.pos,
                     ));
                 }
-                if self.peek_at(self.pos + 1).is_some_and(|c| c.is_ascii_lowercase()) {
+                if self
+                    .peek_at(self.pos + 1)
+                    .is_some_and(|c| c.is_ascii_lowercase())
+                {
                     return Err(ParseError::new(
                         ParseErrorKind::UnexpectedChar(ch),
                         self.pos,

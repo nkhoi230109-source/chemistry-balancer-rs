@@ -3,12 +3,18 @@
 
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
-import { BalanceRow } from "types.slint";
+import {
+    BalanceExplanationData,
+    BalanceRow,
+    ElementDetailData,
+    PeriodicRowData,
+} from "types.slint";
 import { AppHeader } from "components/header.slint";
 import { InputCard } from "components/input-card.slint";
 import { ErrorBanner } from "components/error-banner.slint";
 import { ResultCard } from "components/result-card.slint";
 import { TipsCard } from "components/tips-card.slint";
+import { PeriodicTableCard } from "components/periodic-table-card.slint";
 
 export component AppWindow inherits Window {
     title: "Cân bằng phương trình hoá học";
@@ -20,7 +26,10 @@ export component AppWindow inherits Window {
     default-font-family: Theme.font-family;
     default-font-size: 14px;
 
-    // Trạng thái hiển thị do Rust điều khiển
+    // Tab đang hiển thị: 0 = Cân bằng phương trình, 1 = Bảng tuần hoàn
+    in-out property <int> active-tab: 0;
+
+    // Trạng thái hiển thị phần cân bằng phương trình do Rust điều khiển
     in-out property <string> input-text;
     in property <styled-text> preview;
     in property <bool> has-error: false;
@@ -30,8 +39,16 @@ export component AppWindow inherits Window {
     in property <bool> has-result: false;
     in property <styled-text> balanced-equation;
     in property <[BalanceRow]> balance-rows;
+    in property <BalanceExplanationData> balance-explanation;
+    in-out property <bool> show-steps: false;
     in property <bool> copied: false;
     in property <bool> copy-failed: false;
+
+    // Trạng thái bảng tuần hoàn tương tác
+    in property <[PeriodicRowData]> periodic-rows;
+    in property <ElementDetailData> selected-element-detail;
+    in-out property <string> periodic-search;
+    in property <bool> has-equation-elements: false;
 
     // Mẹo cú pháp luôn hiển thị khi chưa có kết quả (kể cả lúc báo lỗi).
     property <bool> show-tips: !root.has-result;
@@ -47,6 +64,10 @@ export component AppWindow inherits Window {
     callback clear-requested();
     callback example-requested(string);
     callback copy-requested();
+    callback element-inspected(string);
+    callback periodic-element-selected(int);
+    callback periodic-search-changed();
+    callback periodic-search-cleared();
 
     // Thuộc tính chỉ đọc phục vụ kiểm tra kích thước vùng cuộn trong test
     out property <length> page-content-height: page-scroll.content-height;
@@ -55,45 +76,66 @@ export component AppWindow inherits Window {
 
     changed dark-mode => { root.theme-changed(); }
 
-    // Cuộn toàn bộ nội dung khi phương trình hoặc bảng kiểm chứng dài vượt chiều cao cửa sổ.
+    // Cuộn toàn bộ nội dung khi phương trình, phần giải thích hoặc bảng tuần hoàn dài vượt chiều cao cửa sổ.
     page-scroll := ScrollView {
         width: 100%;
         height: 100%;
 
         VerticalLayout {
+            alignment: start;
             padding-left: 28px;
             padding-right: 28px;
             padding-top: 22px;
             padding-bottom: 22px;
             spacing: 14px;
 
-            AppHeader {}
-
-            InputCard {
-                text <=> root.input-text;
-                preview: root.preview;
-                has-error: root.has-error && !root.has-result;
-                edited => { root.input-edited(); }
-                submitted => { root.submit-requested(); }
-                cleared => { root.clear-requested(); }
-                example-selected(raw) => { root.example-requested(raw); }
+            AppHeader {
+                active-tab <=> root.active-tab;
             }
 
-            if root.has-error : ErrorBanner {
-                title: root.error-title;
-                message: root.error-message;
-                hint: root.error-hint;
+            if root.active-tab == 0 : VerticalLayout {
+                alignment: start;
+                spacing: 14px;
+
+                InputCard {
+                    text <=> root.input-text;
+                    preview: root.preview;
+                    has-error: root.has-error && !root.has-result;
+                    edited => { root.input-edited(); }
+                    submitted => { root.submit-requested(); }
+                    cleared => { root.clear-requested(); }
+                    example-selected(raw) => { root.example-requested(raw); }
+                }
+
+                if root.has-error : ErrorBanner {
+                    title: root.error-title;
+                    message: root.error-message;
+                    hint: root.error-hint;
+                }
+
+                if root.has-result : ResultCard {
+                    equation-text: root.balanced-equation;
+                    rows: root.balance-rows;
+                    explanation: root.balance-explanation;
+                    show-steps <=> root.show-steps;
+                    copied: root.copied;
+                    copy-failed: root.copy-failed;
+                    copy-requested => { root.copy-requested(); }
+                    element-inspected(symbol) => { root.element-inspected(symbol); }
+                }
+
+                if root.show-tips : TipsCard {}
             }
 
-            if root.has-result : ResultCard {
-                equation-text: root.balanced-equation;
-                rows: root.balance-rows;
-                copied: root.copied;
-                copy-failed: root.copy-failed;
-                copy-requested => { root.copy-requested(); }
+            if root.active-tab == 1 : PeriodicTableCard {
+                rows: root.periodic-rows;
+                selected-detail: root.selected-element-detail;
+                search-query <=> root.periodic-search;
+                has-equation-elements: root.has-equation-elements;
+                element-selected(num) => { root.periodic-element-selected(num); }
+                search-changed => { root.periodic-search-changed(); }
+                search-cleared => { root.periodic-search-cleared(); }
             }
-
-            if root.show-tips : TipsCard {}
         }
     }
 }

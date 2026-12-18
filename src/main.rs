@@ -15,7 +15,11 @@ enum Launch {
     /// Người dùng đóng cửa sổ bình thường.
     Success,
     /// Thoát lỗi. `startup` = true nếu lỗi xảy ra ngay lúc khởi động.
-    Exited { code: u8, startup: bool, log: String },
+    Exited {
+        code: u8,
+        startup: bool,
+        log: String,
+    },
 }
 
 fn main() -> ExitCode {
@@ -29,8 +33,16 @@ fn main() -> ExitCode {
     // 1) Ưu tiên GPU: renderer femtovg dùng OpenGL.
     match launch("winit-femtovg", true) {
         Launch::Success => ExitCode::SUCCESS,
-        Launch::Exited { code, startup: false, .. } => ExitCode::from(code),
-        Launch::Exited { startup: true, log: gpu_log, .. } => {
+        Launch::Exited {
+            code,
+            startup: false,
+            ..
+        } => ExitCode::from(code),
+        Launch::Exited {
+            startup: true,
+            log: gpu_log,
+            ..
+        } => {
             // 2) Không tạo được ngữ cảnh OpenGL (máy ảo, thiếu driver...) →
             //    tự động chuyển sang renderer phần mềm (CPU).
             eprintln!(
@@ -73,14 +85,16 @@ fn launch(backend: &str, capture: bool) -> Launch {
         Ok(path) => path,
         Err(error) => {
             eprintln!("Không xác định được đường dẫn chương trình: {error}");
-            return Launch::Exited { code: 1, startup: true, log: String::new() };
+            return Launch::Exited {
+                code: 1,
+                startup: true,
+                log: String::new(),
+            };
         }
     };
 
     let mut command = Command::new(exe);
-    command
-        .env("SLINT_BACKEND", backend)
-        .env(CHILD_MARKER, "1");
+    command.env("SLINT_BACKEND", backend).env(CHILD_MARKER, "1");
 
     if capture {
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -99,7 +113,11 @@ fn launch(backend: &str, capture: bool) -> Launch {
             }
             Err(error) => {
                 eprintln!("Không thể khởi chạy tiến trình giao diện: {error}");
-                Launch::Exited { code: 1, startup: true, log: String::new() }
+                Launch::Exited {
+                    code: 1,
+                    startup: true,
+                    log: String::new(),
+                }
             }
         }
     } else {
@@ -113,7 +131,11 @@ fn launch(backend: &str, capture: bool) -> Launch {
             },
             Err(error) => {
                 eprintln!("Không thể khởi chạy tiến trình giao diện: {error}");
-                Launch::Exited { code: 1, startup: false, log: String::new() }
+                Launch::Exited {
+                    code: 1,
+                    startup: false,
+                    log: String::new(),
+                }
             }
         }
     }

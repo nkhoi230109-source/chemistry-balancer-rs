@@ -48,9 +48,7 @@ impl ParseError {
             ParseErrorKind::EmptySpecies => {
                 "Có dấu + hoặc mũi tên bị thiếu chất ở một vế.".to_string()
             }
-            ParseErrorKind::MultipleArrows => {
-                "Phương trình chỉ được có một mũi tên.".to_string()
-            }
+            ParseErrorKind::MultipleArrows => "Phương trình chỉ được có một mũi tên.".to_string(),
             ParseErrorKind::UnexpectedChar(ch) => {
                 format!(
                     "Ký tự không hợp lệ '{ch}' tại vị trí {}. Hãy kiểm tra lại công thức.",
@@ -78,9 +76,7 @@ impl ParseError {
                     position + 1
                 )
             }
-            ParseErrorKind::EmptyGroup => {
-                "Nhóm trong ngoặc không được để trống.".to_string()
-            }
+            ParseErrorKind::EmptyGroup => "Nhóm trong ngoặc không được để trống.".to_string(),
             ParseErrorKind::InvalidCount => {
                 format!(
                     "Chỉ số nguyên tử phải là số nguyên dương (vị trí {}).",
@@ -94,10 +90,7 @@ impl ParseError {
                 )
             }
             ParseErrorKind::InvalidCoefficient => {
-                format!(
-                    "Hệ số phải là số nguyên dương (vị trí {}).",
-                    position + 1
-                )
+                format!("Hệ số phải là số nguyên dương (vị trí {}).", position + 1)
             }
             ParseErrorKind::InvalidCharge => {
                 format!(
@@ -112,8 +105,7 @@ impl ParseError {
                 )
             }
             ParseErrorKind::ElectronMixed => {
-                "Electron (e⁻) phải đứng riêng, không ghép chung với công thức khác."
-                    .to_string()
+                "Electron (e⁻) phải đứng riêng, không ghép chung với công thức khác.".to_string()
             }
         };
         Self {

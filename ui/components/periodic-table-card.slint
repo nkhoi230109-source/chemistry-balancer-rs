@@ -1,0 +1,557 @@
+// Bảng tuần hoàn tương tác 118 nguyên tố: tìm kiếm, chọn ô và xem thông tin chi tiết.
+
+import { Theme } from "../theme.slint";
+import { ElementDetailData, PeriodicCellData, PeriodicRowData } from "../types.slint";
+
+component CategoryLegendItem inherits Rectangle {
+    in property <string> label;
+    in property <string> category-key;
+
+    height: 24px;
+    width: lbl.preferred-width + 26px;
+    border-radius: 12px;
+    background: Theme.category-bg(root.category-key);
+    border-width: 1px;
+    border-color: Theme.category-border(root.category-key);
+
+    Rectangle {
+        x: 8px;
+        y: 8px;
+        width: 8px;
+        height: 8px;
+        border-radius: 4px;
+        background: Theme.category-text(root.category-key);
+    }
+
+    lbl := Text {
+        x: 20px;
+        y: 0;
+        width: parent.width - 26px;
+        height: parent.height;
+        text: root.label;
+        font-family: Theme.font-family;
+        font-size: 11px;
+        font-weight: 600;
+        color: Theme.category-text(root.category-key);
+        vertical-alignment: center;
+    }
+}
+
+component StatBox inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    horizontal-stretch: 1;
+    height: 50px;
+    border-radius: 10px;
+    background: Theme.tile-bg;
+    border-width: 1px;
+    border-color: Theme.tile-border;
+
+    VerticalLayout {
+        padding-left: 11px;
+        padding-right: 11px;
+        padding-top: 7px;
+        padding-bottom: 7px;
+        alignment: center;
+        spacing: 2px;
+
+        Text {
+            text: root.label;
+            font-family: Theme.font-family;
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.6px;
+            color: Theme.muted;
+        }
+
+        Text {
+            text: root.value;
+            font-family: Theme.font-family;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: Theme.ink;
+            overflow: elide;
+        }
+    }
+}
+
+component PeriodicCellTile inherits Rectangle {
+    in property <PeriodicCellData> cell;
+    in property <bool> selected: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    height: 52px;
+
+    if root.cell.number > 0 : Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 8px;
+        background: Theme.category-bg(root.cell.category-key);
+        border-width: root.selected ? 2px : (ta.has-hover ? 1.5px : 1px);
+        border-color: root.selected
+            ? Theme.primary
+            : (ta.has-hover ? Theme.ink-secondary : Theme.category-border(root.cell.category-key));
+        opacity: root.cell.matches-search ? 1.0 : 0.25;
+
+        animate opacity { duration: 110ms; }
+        animate border-color { duration: 100ms; }
+
+        ta := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.clicked(); }
+        }
+
+        // Số hiệu nguyên tử ở góc trên trái
+        Text {
+            x: 5px;
+            y: 3px;
+            text: root.cell.number;
+            font-family: Theme.font-family;
+            font-size: 9px;
+            font-weight: 600;
+            color: Theme.ink-secondary;
+        }
+
+        // Chấm đánh dấu nếu nguyên tố có mặt trong phương trình vừa cân bằng
+        if root.cell.in-equation : Rectangle {
+            x: parent.width - 9px;
+            y: 5px;
+            width: 5px;
+            height: 5px;
+            border-radius: 2.5px;
+            background: Theme.primary;
+        }
+
+        // Ký hiệu nguyên tố ở chính giữa
+        Text {
+            x: 2px;
+            y: 12px;
+            width: parent.width - 4px;
+            height: 22px;
+            text: root.cell.symbol;
+            font-family: Theme.font-family;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: Theme.category-text(root.cell.category-key);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        // Nguyên tử khối ở cạnh dưới
+        Text {
+            x: 2px;
+            y: 36px;
+            width: parent.width - 4px;
+            height: 13px;
+            text: root.cell.mass;
+            font-family: Theme.font-family;
+            font-size: 8.5px;
+            color: Theme.ink-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    if root.cell.number == -1 : Rectangle {
+        width: 100%;
+        height: 100%;
+        border-radius: 8px;
+        background: Theme.category-bg(root.cell.category-key);
+        border-width: 1px;
+        border-color: Theme.category-border(root.cell.category-key);
+        opacity: 0.75;
+
+        Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.cell.placeholder-label;
+            font-family: Theme.font-family;
+            font-size: 10px;
+            font-weight: 700;
+            color: Theme.category-text(root.cell.category-key);
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component PeriodicTableCard inherits Rectangle {
+    in property <[PeriodicRowData]> rows;
+    in property <ElementDetailData> selected-detail;
+    in-out property <string> search-query;
+    in property <bool> has-equation-elements: false;
+    callback element-selected(int);
+    callback search-changed();
+    callback search-cleared();
+
+    vertical-stretch: 0;
+    border-radius: 18px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.border;
+    drop-shadow-blur: 24px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: Theme.surface-shadow;
+
+    VerticalLayout {
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 18px;
+        padding-bottom: 20px;
+        spacing: 14px;
+
+        // Tiêu đề + ô tìm kiếm nguyên tố
+        HorizontalLayout {
+            spacing: 14px;
+            cross-axis-alignment: center;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 2px;
+
+                Text {
+                    text: "Bảng tuần hoàn các nguyên tố hoá học";
+                    font-family: Theme.font-family;
+                    font-size: 18px;
+                    font-weight: 700;
+                    color: Theme.ink;
+                }
+
+                Text {
+                    text: "Nhấn vào nguyên tố bất kỳ để xem số hiệu, nguyên tử khối, cấu hình electron và thông tin cơ bản.";
+                    font-family: Theme.font-family;
+                    font-size: 12.5px;
+                    color: Theme.ink-secondary;
+                }
+            }
+
+            Rectangle {
+                width: 310px;
+                height: 38px;
+                border-radius: 10px;
+                background: search-input.has-focus ? Theme.surface : Theme.canvas;
+                border-width: search-input.has-focus ? 1.5px : 1px;
+                border-color: search-input.has-focus ? Theme.primary : Theme.border-strong;
+
+                search-input := TextInput {
+                    x: 12px;
+                    y: 0;
+                    width: root.search-query == "" ? parent.width - 24px : parent.width - 48px;
+                    height: parent.height;
+                    text <=> root.search-query;
+                    font-family: Theme.font-family;
+                    font-size: 13px;
+                    color: Theme.ink;
+                    vertical-alignment: center;
+                    single-line: true;
+                    edited => { root.search-changed(); }
+                }
+
+                if root.search-query == "" : Text {
+                    x: 12px;
+                    y: 0;
+                    width: parent.width - 24px;
+                    height: parent.height;
+                    text: "Tìm ký hiệu, tên hoặc Z (vd: Fe, Sắt, 26)";
+                    font-family: Theme.font-family;
+                    font-size: 12.5px;
+                    color: Theme.muted;
+                    vertical-alignment: center;
+                }
+
+                if root.search-query != "" : Rectangle {
+                    x: parent.width - 30px;
+                    y: 7px;
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 6px;
+                    background: clear-ta.has-hover ? Theme.primary-soft : transparent;
+
+                    clear-ta := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.search-cleared(); }
+                    }
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: "×";
+                        font-family: Theme.font-family;
+                        font-size: 15px;
+                        font-weight: 700;
+                        color: Theme.ink-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Chú giải nhóm nguyên tố
+        VerticalLayout {
+            spacing: 6px;
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                CategoryLegendItem { label: "Phi kim"; category-key: "nonmetal"; }
+                CategoryLegendItem { label: "Khí hiếm"; category-key: "noble-gas"; }
+                CategoryLegendItem { label: "Kim loại kiềm"; category-key: "alkali-metal"; }
+                CategoryLegendItem { label: "Kim loại kiềm thổ"; category-key: "alkaline-earth"; }
+                CategoryLegendItem { label: "Á kim"; category-key: "metalloid"; }
+                CategoryLegendItem { label: "Halogen"; category-key: "halogen"; }
+            }
+
+            HorizontalLayout {
+                spacing: 6px;
+                alignment: start;
+
+                CategoryLegendItem { label: "Kim loại chuyển tiếp"; category-key: "transition-metal"; }
+                CategoryLegendItem { label: "Kim loại sau chuyển tiếp"; category-key: "post-transition"; }
+                CategoryLegendItem { label: "Họ Lantan"; category-key: "lanthanide"; }
+                CategoryLegendItem { label: "Họ Actini"; category-key: "actinide"; }
+
+                if root.has-equation-elements : HorizontalLayout {
+                    spacing: 5px;
+                    padding-left: 8px;
+                    cross-axis-alignment: center;
+
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: Theme.primary;
+                    }
+
+                    Text {
+                        text: "Có trong phương trình vừa cân bằng";
+                        font-family: Theme.font-family;
+                        font-size: 11.5px;
+                        font-weight: 600;
+                        color: Theme.primary-dark;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        // Lưới bảng tuần hoàn 18 cột (7 chu kì + khối f bên dưới)
+        VerticalLayout {
+            spacing: 4px;
+
+            for row[row-idx] in root.rows : VerticalLayout {
+                spacing: 0px;
+
+                if row-idx == 7 : Rectangle {
+                    height: 8px;
+                    background: transparent;
+                }
+
+                HorizontalLayout {
+                    spacing: 4px;
+
+                    for cell[col-idx] in row.cells : PeriodicCellTile {
+                        cell: cell;
+                        selected: cell.number > 0 && cell.number == root.selected-detail.number;
+                        clicked => {
+                            if cell.number > 0 {
+                                root.element-selected(cell.number);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Thẻ thông tin chi tiết của nguyên tố đang chọn
+        Rectangle {
+            border-radius: 14px;
+            background: Theme.canvas;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                padding: 16px;
+                spacing: 18px;
+                cross-axis-alignment: start;
+
+                // Ô biểu tượng lớn bên trái
+                Rectangle {
+                    width: 118px;
+                    height: 126px;
+                    border-radius: 14px;
+                    background: Theme.category-bg(root.selected-detail.category-key);
+                    border-width: 1.5px;
+                    border-color: Theme.category-border(root.selected-detail.category-key);
+
+                    Text {
+                        x: 10px;
+                        y: 8px;
+                        text: "Z = " + root.selected-detail.number;
+                        font-family: Theme.font-family;
+                        font-size: 12px;
+                        font-weight: 700;
+                        color: Theme.ink-secondary;
+                    }
+
+                    Text {
+                        x: 6px;
+                        y: 28px;
+                        width: parent.width - 12px;
+                        height: 54px;
+                        text: root.selected-detail.symbol;
+                        font-family: Theme.font-family;
+                        font-size: 40px;
+                        font-weight: 700;
+                        color: Theme.category-text(root.selected-detail.category-key);
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        x: 8px;
+                        y: 88px;
+                        width: parent.width - 16px;
+                        text: root.selected-detail.atomic-mass;
+                        font-family: Theme.font-family;
+                        font-size: 13px;
+                        font-weight: 700;
+                        color: Theme.ink;
+                        horizontal-alignment: center;
+                    }
+
+                    Text {
+                        x: 8px;
+                        y: 105px;
+                        width: parent.width - 16px;
+                        text: "amu (g/mol)";
+                        font-family: Theme.font-family;
+                        font-size: 10px;
+                        color: Theme.muted;
+                        horizontal-alignment: center;
+                    }
+                }
+
+                // Thông số chi tiết bên phải
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        cross-axis-alignment: center;
+
+                        Text {
+                            text: root.selected-detail.name-vi;
+                            font-family: Theme.font-family;
+                            font-size: 21px;
+                            font-weight: 700;
+                            color: Theme.ink;
+                        }
+
+                        Text {
+                            text: "(" + root.selected-detail.name-iupac + ")";
+                            font-family: Theme.font-family;
+                            font-size: 14px;
+                            font-weight: 500;
+                            color: Theme.ink-secondary;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle {
+                            height: 24px;
+                            width: cat-pill.preferred-width + 20px;
+                            border-radius: 12px;
+                            background: Theme.category-bg(root.selected-detail.category-key);
+                            border-width: 1px;
+                            border-color: Theme.category-border(root.selected-detail.category-key);
+
+                            cat-pill := Text {
+                                x: 10px;
+                                y: 0;
+                                width: parent.width - 20px;
+                                height: parent.height;
+                                text: root.selected-detail.category-label;
+                                font-family: Theme.font-family;
+                                font-size: 11.5px;
+                                font-weight: 700;
+                                color: Theme.category-text(root.selected-detail.category-key);
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                            }
+                        }
+
+                        if root.selected-detail.in-equation : Rectangle {
+                            height: 24px;
+                            width: eq-pill.preferred-width + 20px;
+                            border-radius: 12px;
+                            background: Theme.primary-soft;
+                            border-width: 1px;
+                            border-color: Theme.primary-border;
+
+                            eq-pill := Text {
+                                x: 10px;
+                                y: 0;
+                                width: parent.width - 20px;
+                                height: parent.height;
+                                text: "Có trong phương trình";
+                                font-family: Theme.font-family;
+                                font-size: 11.5px;
+                                font-weight: 700;
+                                color: Theme.primary-dark;
+                                vertical-alignment: center;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        StatBox {
+                            label: "SỐ HIỆU NGUYÊN TỬ";
+                            value: "Z = " + root.selected-detail.number;
+                        }
+                        StatBox {
+                            label: "NGUYÊN TỬ KHỐI";
+                            value: root.selected-detail.atomic-mass + " g/mol";
+                        }
+                        StatBox {
+                            label: "VỊ TRÍ";
+                            value: "Chu kì " + root.selected-detail.period + " · Nhóm " + root.selected-detail.group;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 8px;
+
+                        StatBox {
+                            label: "CẤU HÌNH ELECTRON";
+                            value: root.selected-detail.electron-config;
+                        }
+                        StatBox {
+                            label: "ĐỘ ÂM ĐIỆN (PAULING)";
+                            value: root.selected-detail.electronegativity;
+                        }
+                        StatBox {
+                            label: "TRẠNG THÁI (ĐK THƯỜNG)";
+                            value: root.selected-detail.state;
+                        }
+                    }
+
+                    Text {
+                        text: root.selected-detail.summary;
+                        font-family: Theme.font-family;
+                        font-size: 13px;
+                        color: Theme.ink-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

@@ -104,10 +104,7 @@ fn render_items(items: &[FormulaItem], output: &mut String) {
                 output.push(*close);
                 append_subscript(output, *count);
             }
-            FormulaItem::Hydrate {
-                multiplier,
-                items,
-            } => {
+            FormulaItem::Hydrate { multiplier, items } => {
                 output.push('·');
                 if *multiplier > 1 {
                     output.push_str(&multiplier.to_string());
@@ -161,7 +158,10 @@ fn format_species(
     let body = format_formula(formula);
     if coefficient > 1 {
         if markdown {
-            format!("<font color=\"{}\">**{coefficient}**</font>{body}", colors.coefficient)
+            format!(
+                "<font color=\"{}\">**{coefficient}**</font>{body}",
+                colors.coefficient
+            )
         } else {
             format!("{coefficient}{body}")
         }
@@ -195,10 +195,7 @@ pub fn format_parsed_equation_markdown(equation: &Equation) -> String {
 }
 
 /// Phương trình đã phân tích dạng markdown với bảng màu chỉ định.
-pub fn format_parsed_equation_markdown_with(
-    equation: &Equation,
-    colors: MarkdownColors,
-) -> String {
+pub fn format_parsed_equation_markdown_with(equation: &Equation, colors: MarkdownColors) -> String {
     format_equation_with(equation, &equation.input_coefficients(), true, colors)
 }
 
@@ -491,16 +488,10 @@ mod tests {
     #[test]
     fn dinh_dang_cong_thuc_va_dien_tich() {
         let equation = parse_equation("Ca(OH)2 + Fe^3+ + SO4^2- + CuSO4·5H2O -> Fe").unwrap();
-        assert_eq!(
-            format_formula(&equation.left[0].formula),
-            "Ca(OH)₂"
-        );
+        assert_eq!(format_formula(&equation.left[0].formula), "Ca(OH)₂");
         assert_eq!(format_formula(&equation.left[1].formula), "Fe³⁺");
         assert_eq!(format_formula(&equation.left[2].formula), "SO₄²⁻");
-        assert_eq!(
-            format_formula(&equation.left[3].formula),
-            "CuSO₄·5H₂O"
-        );
+        assert_eq!(format_formula(&equation.left[3].formula), "CuSO₄·5H₂O");
     }
 
     #[test]
@@ -524,9 +515,8 @@ mod tests {
             "<font color=\"#0B7A6B\">**4**</font>Fe + <font color=\"#0B7A6B\">**3**</font>O₂ <font color=\"#3B6FE0\">→</font> <font color=\"#0B7A6B\">**2**</font>Fe₂O₃"
         );
         // Markdown phải phân tích được bởi Slint StyledText (kể cả thẻ font tô màu).
-        let parsed = slint::StyledText::from_markdown(&format_balanced_markdown(
-            &equation, &balanced,
-        ));
+        let parsed =
+            slint::StyledText::from_markdown(&format_balanced_markdown(&equation, &balanced));
         assert!(parsed.is_ok(), "markdown lỗi: {:?}", parsed.err());
     }
 
@@ -534,8 +524,7 @@ mod tests {
     fn markdown_che_do_toi_dung_mau_tuong_phan() {
         let equation = parse_equation("Fe + O2 -> Fe2O3").unwrap();
         let balanced = balance(&equation).unwrap();
-        let markdown =
-            format_balanced_markdown_with(&equation, &balanced, DARK_MARKDOWN_COLORS);
+        let markdown = format_balanced_markdown_with(&equation, &balanced, DARK_MARKDOWN_COLORS);
         assert_eq!(
             markdown,
             "<font color=\"#5FD6C4\">**4**</font>Fe + <font color=\"#5FD6C4\">**3**</font>O₂ <font color=\"#82A9FF\">→</font> <font color=\"#5FD6C4\">**2**</font>Fe₂O₃"
@@ -564,10 +553,7 @@ mod tests {
     #[test]
     fn xem_truoc_giu_he_so_nguoi_dung() {
         let equation = parse_equation("2H2 + O2 -> 2H2O").unwrap();
-        assert_eq!(
-            format_parsed_equation(&equation),
-            "2H₂ + O₂ → 2H₂O"
-        );
+        assert_eq!(format_parsed_equation(&equation), "2H₂ + O₂ → 2H₂O");
         assert_eq!(
             format_parsed_equation_markdown(&equation),
             "<font color=\"#0B7A6B\">**2**</font>H₂ + O₂ <font color=\"#3B6FE0\">→</font> <font color=\"#0B7A6B\">**2**</font>H₂O"

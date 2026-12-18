@@ -67,4 +67,54 @@ export global Theme {
     out property <color> error-soft: dark ? #2A1719 : #FDF3F2;
     out property <color> error-border: dark ? #5A2A2C : #F6D2CF;
     out property <color> error-icon-bg: dark ? #3D2022 : #FADFDC;
+
+    // Điểm nhấn phụ trợ (khử Gauss–Jordan & thẻ thông tin)
+    out property <color> info: dark ? #7AA8FF : #2B5FD9;
+    out property <color> info-soft: dark ? #13223D : #EEF4FF;
+    out property <color> info-border: dark ? #264070 : #C7D9FC;
+    out property <color> pivot-bg: dark ? #163B35 : #D9F4EE;
+    out property <color> pivot-border: dark ? #2B7A6D : #7AC9BA;
+
+    // Màu nền các nhóm nguyên tố trong bảng tuần hoàn (tương thích sáng & tối)
+    pure public function category-bg(key: string) -> color {
+        if key == "nonmetal" { return dark ? #123326 : #E6F8EE; }
+        if key == "noble-gas" { return dark ? #222347 : #EFEFFD; }
+        if key == "alkali-metal" { return dark ? #3B1E24 : #FDECEE; }
+        if key == "alkaline-earth" { return dark ? #3B2816 : #FFF3E2; }
+        if key == "metalloid" { return dark ? #12323A : #E5F6F8; }
+        if key == "halogen" { return dark ? #2F2E14 : #FBF8DF; }
+        if key == "transition-metal" { return dark ? #16263D : #EAF1FC; }
+        if key == "post-transition" { return dark ? #1D2E35 : #EAF3F6; }
+        if key == "lanthanide" { return dark ? #2D203B : #F5ECFD; }
+        if key == "actinide" { return dark ? #361F33 : #FCECF9; }
+        return tile-bg;
+    }
+
+    pure public function category-border(key: string) -> color {
+        if key == "nonmetal" { return dark ? #236348 : #AEE2C6; }
+        if key == "noble-gas" { return dark ? #3E4082 : #C7C9F8; }
+        if key == "alkali-metal" { return dark ? #6E343F : #F6BDC4; }
+        if key == "alkaline-earth" { return dark ? #6B4725 : #F7D3A6; }
+        if key == "metalloid" { return dark ? #246170 : #A6DEE6; }
+        if key == "halogen" { return dark ? #5E5B24 : #EAE09B; }
+        if key == "transition-metal" { return dark ? #2B4973 : #BDCEF5; }
+        if key == "post-transition" { return dark ? #32525E : #BBD4DE; }
+        if key == "lanthanide" { return dark ? #563A73 : #DFC4F8; }
+        if key == "actinide" { return dark ? #693962 : #F2C0EA; }
+        return border;
+    }
+
+    pure public function category-text(key: string) -> color {
+        if key == "nonmetal" { return dark ? #6EE7B7 : #0F6E48; }
+        if key == "noble-gas" { return dark ? #A5B4FC : #3B3E9E; }
+        if key == "alkali-metal" { return dark ? #FDA4AF : #B42338; }
+        if key == "alkaline-earth" { return dark ? #FDBA74 : #A6530A; }
+        if key == "metalloid" { return dark ? #67E8F9 : #0E697A; }
+        if key == "halogen" { return dark ? #FDE047 : #7D6D08; }
+        if key == "transition-metal" { return dark ? #93C5FD : #1E4B9E; }
+        if key == "post-transition" { return dark ? #99D5E8 : #205B70; }
+        if key == "lanthanide" { return dark ? #D8B4FE : #6B28A8; }
+        if key == "actinide" { return dark ? #F0ABFC : #932287; }
+        return ink;
+    }
 }

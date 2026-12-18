@@ -1,0 +1,612 @@
+// Phần giải thích từng bước cân bằng: ma trận nguyên tố, khử Gauss–Jordan và suy ra hệ số.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../theme.slint";
+import {
+    BalanceExplanationData,
+    MatrixColumnHeader,
+    MatrixRowData,
+} from "../types.slint";
+
+component StageBadge inherits Rectangle {
+    in property <string> step-num;
+    in property <string> title;
+    in property <string> subtitle;
+
+    height: 36px;
+    background: transparent;
+
+    HorizontalLayout {
+        spacing: 10px;
+        cross-axis-alignment: center;
+
+        Rectangle {
+            width: 24px;
+            height: 24px;
+            border-radius: 12px;
+            background: Theme.primary-soft;
+            border-width: 1px;
+            border-color: Theme.primary-border;
+
+            Text {
+                width: parent.width;
+                height: parent.height;
+                text: root.step-num;
+                font-family: Theme.font-family;
+                font-size: 12px;
+                font-weight: 700;
+                color: Theme.primary-dark;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.title;
+            font-family: Theme.font-family;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: Theme.ink;
+            vertical-alignment: center;
+        }
+
+        Text {
+            text: root.subtitle;
+            horizontal-stretch: 1;
+            font-family: Theme.font-family;
+            font-size: 12px;
+            color: Theme.muted;
+            vertical-alignment: center;
+            horizontal-alignment: right;
+        }
+    }
+}
+
+component MatrixTable inherits Rectangle {
+    in property <[MatrixColumnHeader]> col-headers;
+    in property <[MatrixRowData]> rows;
+    in property <int> pivot-row: -1;
+    in property <int> pivot-col: -1;
+
+    vertical-stretch: 0;
+    height: 44px + root.rows.length * 32px + (root.col-headers.length > 10 ? 14px : 0px);
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.border;
+    background: Theme.surface;
+    clip: true;
+
+    ScrollView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        horizontal-scrollbar-policy: ScrollBarPolicy.as-needed;
+
+        VerticalLayout {
+            alignment: start;
+
+            // Hàng tiêu đề cột (ẩn số + công thức)
+            Rectangle {
+                height: 44px;
+                background: Theme.canvas;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 4px;
+
+                    Text {
+                        width: 82px;
+                        text: "RÀNG BUỘC";
+                        font-family: Theme.font-family;
+                        font-size: 10px;
+                        font-weight: 700;
+                        letter-spacing: 0.7px;
+                        color: Theme.muted;
+                        vertical-alignment: center;
+                    }
+
+                    for header[col-idx] in root.col-headers : Rectangle {
+                        min-width: 68px;
+                        horizontal-stretch: 1;
+                        background: col-idx == root.pivot-col ? Theme.pivot-bg : transparent;
+                        border-radius: 6px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 1px;
+
+                            Text {
+                                text: header.var-name;
+                                font-family: Theme.font-family;
+                                font-size: 11px;
+                                font-weight: 700;
+                                color: Theme.primary-dark;
+                                horizontal-alignment: center;
+                            }
+
+                            Text {
+                                text: header.formula;
+                                font-family: Theme.font-family;
+                                font-size: 11.5px;
+                                font-weight: 600;
+                                color: Theme.ink-secondary;
+                                horizontal-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border;
+                }
+            }
+
+            // Các hàng dữ liệu của ma trận
+            for row[row-idx] in root.rows : Rectangle {
+                height: 32px;
+                background: row-idx == root.pivot-row ? Theme.tile-bg : Theme.surface;
+
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 4px;
+
+                    Text {
+                        width: 82px;
+                        text: row.label;
+                        font-family: Theme.font-family;
+                        font-size: 12.5px;
+                        font-weight: 700;
+                        color: Theme.ink;
+                        vertical-alignment: center;
+                    }
+
+                    for cell[col-idx] in row.cells : Rectangle {
+                        min-width: 68px;
+                        horizontal-stretch: 1;
+                        height: 24px;
+                        y: 4px;
+                        border-radius: 6px;
+                        background: (row-idx == root.pivot-row && col-idx == root.pivot-col)
+                            ? Theme.pivot-bg
+                            : transparent;
+                        border-width: (row-idx == root.pivot-row && col-idx == root.pivot-col) ? 1px : 0px;
+                        border-color: Theme.pivot-border;
+
+                        Text {
+                            width: parent.width;
+                            height: parent.height;
+                            text: cell;
+                            font-family: Theme.font-family;
+                            font-size: 13px;
+                            font-weight: (row-idx == root.pivot-row && col-idx == root.pivot-col)
+                                ? 700
+                                : (cell == "0" ? 400 : 600);
+                            color: (row-idx == root.pivot-row && col-idx == root.pivot-col)
+                                ? Theme.primary-dark
+                                : (cell == "0" ? Theme.muted : Theme.ink);
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                if row-idx < root.rows.length - 1 : Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border;
+                }
+            }
+        }
+    }
+}
+
+export component ExplanationSection inherits Rectangle {
+    in property <BalanceExplanationData> explanation;
+    in-out property <bool> expanded: false;
+    callback toggled();
+
+    vertical-stretch: 0;
+    border-radius: 14px;
+    border-width: 1px;
+    border-color: root.expanded ? Theme.primary-border : Theme.border;
+    background: Theme.canvas;
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 12px;
+        padding-bottom: root.expanded ? 16px : 12px;
+        spacing: 12px;
+
+        // Thanh tiêu đề đóng/mở phần giải thích từng bước
+        Rectangle {
+            height: 36px;
+            border-radius: 10px;
+            background: toggle-ta.has-hover ? Theme.primary-soft : transparent;
+
+            toggle-ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.expanded = !root.expanded;
+                    root.toggled();
+                }
+            }
+
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 10px;
+                cross-axis-alignment: center;
+
+                Rectangle {
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 7px;
+                    background: Theme.info-soft;
+                    border-width: 1px;
+                    border-color: Theme.info-border;
+
+                    Text {
+                        width: parent.width;
+                        height: parent.height;
+                        text: root.expanded ? "▾" : "▸";
+                        font-family: Theme.font-family;
+                        font-size: 13px;
+                        font-weight: 700;
+                        color: Theme.info;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 1px;
+
+                    Text {
+                        text: "Giải thích từng bước cân bằng";
+                        font-family: Theme.font-family;
+                        font-size: 14px;
+                        font-weight: 700;
+                        color: Theme.ink;
+                    }
+
+                    Text {
+                        text: "Ma trận nguyên tố, quá trình khử Gauss–Jordan (" + root.explanation.steps.length + " bước) và cách tìm hệ số";
+                        font-family: Theme.font-family;
+                        font-size: 12px;
+                        color: Theme.ink-secondary;
+                    }
+                }
+
+                Rectangle {
+                    height: 28px;
+                    width: btn-lbl.preferred-width + 22px;
+                    border-radius: 8px;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: toggle-ta.has-hover ? Theme.primary-border : Theme.border;
+
+                    btn-lbl := Text {
+                        x: 11px;
+                        y: 0;
+                        width: parent.width - 22px;
+                        height: parent.height;
+                        text: root.expanded ? "Thu gọn" : "Xem từng bước";
+                        font-family: Theme.font-family;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: Theme.primary-dark;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+
+        if root.expanded : VerticalLayout {
+            spacing: 16px;
+
+            // GIAI ĐOẠN 1: Lập hệ phương trình và ma trận nguyên tố
+            Rectangle {
+                border-radius: 12px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+
+                    StageBadge {
+                        step-num: "1";
+                        title: "Lập hệ phương trình & Ma trận bảo toàn";
+                        subtitle: "Vế trái (+), vế phải (−)";
+                    }
+
+                    Rectangle {
+                        border-radius: 9px;
+                        background: Theme.preview-gradient;
+                        border-width: 1px;
+                        border-color: Theme.primary-border;
+
+                        VerticalLayout {
+                            padding: 10px;
+                            spacing: 4px;
+
+                            Text {
+                                text: "Đặt ẩn số cho từng chất:";
+                                font-family: Theme.font-family;
+                                font-size: 11.5px;
+                                font-weight: 600;
+                                color: Theme.primary-dark;
+                            }
+
+                            Text {
+                                text: root.explanation.symbolic-equation;
+                                font-family: Theme.font-family;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Phương trình bảo toàn cho từng nguyên tố (và điện tích nếu có):";
+                        font-family: Theme.font-family;
+                        font-size: 12.5px;
+                        font-weight: 600;
+                        color: Theme.ink-secondary;
+                    }
+
+                    VerticalLayout {
+                        spacing: 4px;
+
+                        for eq-line[idx] in root.explanation.conservation-equations : HorizontalLayout {
+                            spacing: 8px;
+                            cross-axis-alignment: center;
+
+                            Text {
+                                width: 80px;
+                                text: root.explanation.initial-rows[idx].label + ":";
+                                font-family: Theme.font-family;
+                                font-size: 12.5px;
+                                font-weight: 700;
+                                color: Theme.primary-dark;
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: eq-line;
+                                font-family: Theme.font-family;
+                                font-size: 13px;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Ma trận hệ số ban đầu A (hệ thuần nhất A·x = 0):";
+                        font-family: Theme.font-family;
+                        font-size: 12.5px;
+                        font-weight: 600;
+                        color: Theme.ink-secondary;
+                    }
+
+                    MatrixTable {
+                        col-headers: root.explanation.col-headers;
+                        rows: root.explanation.initial-rows;
+                    }
+
+                    Text {
+                        text: "Trong các bước khử bên dưới, H₁, H₂, … là thứ tự hàng của ma trận (khớp với từng phép biến đổi).";
+                        font-family: Theme.font-family;
+                        font-size: 11.5px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // GIAI ĐOẠN 2: Khử Gauss–Jordan
+            Rectangle {
+                border-radius: 12px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+
+                    StageBadge {
+                        step-num: "2";
+                        title: "Quá trình khử Gauss–Jordan trên số hữu tỉ";
+                        subtitle: "Đưa về ma trận bậc thang rút gọn (RREF)";
+                    }
+
+                    for step in root.explanation.steps : Rectangle {
+                        border-radius: 10px;
+                        background: Theme.tile-bg;
+                        border-width: 1px;
+                        border-color: Theme.tile-border;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 8px;
+
+                            Text {
+                                text: step.title;
+                                font-family: Theme.font-family;
+                                font-size: 13px;
+                                font-weight: 700;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                            }
+
+                            Rectangle {
+                                border-radius: 8px;
+                                background: Theme.info-soft;
+                                border-width: 1px;
+                                border-color: Theme.info-border;
+
+                                VerticalLayout {
+                                    padding-left: 10px;
+                                    padding-right: 10px;
+                                    padding-top: 7px;
+                                    padding-bottom: 7px;
+
+                                    Text {
+                                        text: step.operations;
+                                        font-family: Theme.font-family;
+                                        font-size: 12.5px;
+                                        font-weight: 600;
+                                        color: Theme.info;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+
+                            MatrixTable {
+                                col-headers: root.explanation.col-headers;
+                                rows: step.rows;
+                                pivot-row: step.pivot-row;
+                                pivot-col: step.pivot-col;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // GIAI ĐOẠN 3: Cách thu được hệ số
+            Rectangle {
+                border-radius: 12px;
+                background: Theme.surface;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+
+                    StageBadge {
+                        step-num: "3";
+                        title: "Suy ra hệ số nguyên dương nhỏ nhất";
+                        subtitle: "Từ ma trận bậc thang rút gọn";
+                    }
+
+                    Text {
+                        text: "Ma trận bậc thang rút gọn cuối cùng (RREF):";
+                        font-family: Theme.font-family;
+                        font-size: 12.5px;
+                        font-weight: 600;
+                        color: Theme.ink-secondary;
+                    }
+
+                    MatrixTable {
+                        col-headers: root.explanation.col-headers;
+                        rows: root.explanation.rref-rows;
+                    }
+
+                    Rectangle {
+                        border-radius: 9px;
+                        background: Theme.tile-bg;
+                        border-width: 1px;
+                        border-color: Theme.tile-border;
+
+                        VerticalLayout {
+                            padding: 11px;
+                            spacing: 6px;
+
+                            Text {
+                                text: "Biến trục (phụ thuộc): " + root.explanation.pivot-vars;
+                                font-family: Theme.font-family;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                            }
+
+                            Text {
+                                text: "Biến tự do: " + root.explanation.free-vars;
+                                font-family: Theme.font-family;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                color: Theme.primary-dark;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: "Biểu diễn từng ẩn theo biến tự do:";
+                        font-family: Theme.font-family;
+                        font-size: 12.5px;
+                        font-weight: 600;
+                        color: Theme.ink-secondary;
+                    }
+
+                    VerticalLayout {
+                        spacing: 3px;
+
+                        for line in root.explanation.parametric-lines : Text {
+                            text: "• " + line;
+                            font-family: Theme.font-family;
+                            font-size: 13px;
+                            color: Theme.ink;
+                            wrap: word-wrap;
+                        }
+                    }
+
+                    Rectangle {
+                        border-radius: 9px;
+                        background: Theme.success-soft;
+                        border-width: 1px;
+                        border-color: Theme.success-border;
+
+                        VerticalLayout {
+                            padding: 12px;
+                            spacing: 5px;
+
+                            Text {
+                                text: root.explanation.basis-summary;
+                                font-family: Theme.font-family;
+                                font-size: 12.5px;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                            }
+
+                            Text {
+                                text: root.explanation.scaling-summary;
+                                font-family: Theme.font-family;
+                                font-size: 12.5px;
+                                font-weight: 600;
+                                color: Theme.success-dark;
+                                wrap: word-wrap;
+                            }
+
+                            Text {
+                                text: "Bộ hệ số cuối cùng: " + root.explanation.final-summary;
+                                font-family: Theme.font-family;
+                                font-size: 13px;
+                                font-weight: 700;
+                                color: Theme.ink;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

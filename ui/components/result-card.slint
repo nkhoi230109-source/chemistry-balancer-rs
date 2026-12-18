@@ -1,15 +1,19 @@
 // Thẻ kết quả: phương trình đã cân bằng, nút sao chép và bảng kiểm chứng.
 
 import { Theme } from "../theme.slint";
-import { BalanceRow } from "../types.slint";
+import { BalanceExplanationData, BalanceRow } from "../types.slint";
 import { CopyButton } from "copy-button.slint";
+import { ExplanationSection } from "explanation-section.slint";
 
 export component ResultCard inherits Rectangle {
     in property <styled-text> equation-text;
     in property <[BalanceRow]> rows;
+    in property <BalanceExplanationData> explanation;
+    in-out property <bool> show-steps: false;
     in property <bool> copied: false;
     in property <bool> copy-failed: false;
     callback copy-requested();
+    callback element-inspected(string);
 
     vertical-stretch: 0;
     border-radius: 18px;
@@ -200,21 +204,43 @@ export component ResultCard inherits Rectangle {
 
                 for row[index] in root.rows : Rectangle {
                     height: 36px;
-                    background: Theme.surface;
+                    background: (row.is-element && row-ta.has-hover) ? Theme.primary-soft : Theme.surface;
+
+                    animate background { duration: 100ms; }
+
+                    row-ta := TouchArea {
+                        enabled: row.is-element;
+                        mouse-cursor: row.is-element ? pointer : default;
+                        clicked => { root.element-inspected(row.label); }
+                    }
 
                     HorizontalLayout {
                         padding-left: 18px;
                         padding-right: 18px;
                         spacing: 8px;
 
-                        Text {
-                            text: row.label;
+                        HorizontalLayout {
                             horizontal-stretch: 1.4;
-                            font-family: Theme.font-family;
-                            font-size: 14px;
-                            font-weight: 600;
-                            color: Theme.ink;
-                            vertical-alignment: center;
+                            spacing: 8px;
+                            cross-axis-alignment: center;
+
+                            Text {
+                                text: row.label;
+                                font-family: Theme.font-family;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: (row.is-element && row-ta.has-hover) ? Theme.primary-dark : Theme.ink;
+                                vertical-alignment: center;
+                            }
+
+                            if row.is-element && row-ta.has-hover : Text {
+                                text: "Xem nguyên tố →";
+                                font-family: Theme.font-family;
+                                font-size: 11.5px;
+                                font-weight: 600;
+                                color: Theme.primary-dark;
+                                vertical-alignment: center;
+                            }
                         }
                         Text {
                             text: row.left;
@@ -254,6 +280,11 @@ export component ResultCard inherits Rectangle {
                     }
                 }
             }
+        }
+
+        ExplanationSection {
+            explanation: root.explanation;
+            expanded <=> root.show-steps;
         }
     }
 }

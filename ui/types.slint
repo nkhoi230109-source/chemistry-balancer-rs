@@ -8,4 +8,78 @@ export struct BalanceRow {
     left: string,
     /// Giá trị ở vế phải (đã định dạng).
     right: string,
+    /// true nếu là nguyên tố có thể bấm để xem trong bảng tuần hoàn.
+    is-element: bool,
+}
+
+/// Tiêu đề cột của ma trận bảo toàn (tên ẩn + công thức chất).
+export struct MatrixColumnHeader {
+    var-name: string,
+    formula: string,
+}
+
+/// Một hàng của ma trận nguyên tố / RREF.
+export struct MatrixRowData {
+    label: string,
+    cells: [string],
+}
+
+/// Một bước biến đổi trong quá trình khử Gauss–Jordan.
+export struct BalanceStepData {
+    title: string,
+    operations: string,
+    pivot-row: int,
+    pivot-col: int,
+    rows: [MatrixRowData],
+}
+
+/// Toàn bộ giải thích từng bước cân bằng phương trình.
+export struct BalanceExplanationData {
+    symbolic-equation: string,
+    col-headers: [MatrixColumnHeader],
+    conservation-equations: [string],
+    initial-rows: [MatrixRowData],
+    steps: [BalanceStepData],
+    rref-rows: [MatrixRowData],
+    pivot-vars: string,
+    free-vars: string,
+    parametric-lines: [string],
+    basis-summary: string,
+    scaling-summary: string,
+    final-summary: string,
+}
+
+/// Một ô trên lưới bảng tuần hoàn 18 cột.
+export struct PeriodicCellData {
+    /// 1..=118 cho nguyên tố; 0 cho ô trống; -1 cho ô ghi chú họ Lantan/Actini.
+    number: int,
+    symbol: string,
+    mass: string,
+    category-key: string,
+    placeholder-label: string,
+    matches-search: bool,
+    in-equation: bool,
+}
+
+/// Một hàng 18 ô trong bảng tuần hoàn.
+export struct PeriodicRowData {
+    cells: [PeriodicCellData],
+}
+
+/// Thông tin chi tiết của nguyên tố đang được chọn.
+export struct ElementDetailData {
+    number: int,
+    symbol: string,
+    name-vi: string,
+    name-iupac: string,
+    atomic-mass: string,
+    period: string,
+    group: string,
+    category-label: string,
+    category-key: string,
+    state: string,
+    electron-config: string,
+    electronegativity: string,
+    summary: string,
+    in-equation: bool,
 }

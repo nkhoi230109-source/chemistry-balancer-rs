@@ -8,6 +8,11 @@ use std::fmt;
 
 use crate::chemistry::equation::Equation;
 use crate::chemistry::rational::{Rational, lcm};
+use crate::chemistry::steps::{
+    BalanceExplanation, CoefficientDerivation, GaussJordanStep, build_species_vars,
+    format_conservation_equation, format_elim_op, format_parametric_expr, format_scale_op,
+    row_label,
+};
 
 /// Lỗi khi cân bằng.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,7 +64,7 @@ pub struct ChargeBalance {
     pub right: i128,
 }
 
-/// Phương trình đã cân bằng kèm dữ liệu kiểm chứng.
+/// Phương trình đã cân bằng kèm dữ liệu kiểm chứng và lời giải từng bước.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BalancedEquation {
     /// Hệ số theo thứ tự: vế trái rồi vế phải.
@@ -70,6 +75,8 @@ pub struct BalancedEquation {
     pub element_balances: Vec<ElementBalance>,
     /// Tổng điện tích hai vế, chỉ có khi phương trình chứa ion.
     pub charge_balance: Option<ChargeBalance>,
+    /// Chi tiết ma trận nguyên tố, khử Gauss–Jordan và cách suy ra hệ số.
+    pub explanation: BalanceExplanation,
 }
 
 impl BalancedEquation {
@@ -77,6 +84,13 @@ impl BalancedEquation {
     pub fn coefficient(&self, index: usize) -> u32 {
         self.coefficients.get(index).copied().unwrap_or(1)
     }
+}
+
+struct NormalizedVector {
+    coefficients: Vec<u32>,
+    rational_solution: Vec<Rational>,
+    denominator_lcm: i128,
+    gcd_divisor: i128,
 }
 
 /// Tìm bộ hệ số nguyên dương nhỏ nhất để cân bằng phương trình.
@@ -87,6 +101,7 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
         return Err(BalanceError::NoSolution);
     }
 
+    let (species_vars, symbolic_equation) = build_species_vars(equation);
     let elements = equation.elements();
     let compositions: Vec<_> = species
         .iter()
@@ -94,8 +109,10 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
         .collect();
 
     // Ma trận ràng buộc: mỗi hàng là một nguyên tố (hoặc điện tích).
+    let mut row_labels = Vec::with_capacity(elements.len() + usize::from(equation.is_charged()));
     let mut rows: Vec<Vec<Rational>> = Vec::new();
     for element in &elements {
+        row_labels.push(element.clone());
         let mut row = vec![Rational::ZERO; species_count];
         for (column, composition) in compositions.iter().enumerate() {
             let count = composition.get(element).copied().unwrap_or(0);
@@ -105,6 +122,7 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
         rows.push(row);
     }
     if equation.is_charged() {
+        row_labels.push(String::from("Điện tích"));
         let mut row = vec![Rational::ZERO; species_count];
         for (column, species) in species.iter().enumerate() {
             let sign = if column < equation.left.len() { 1 } else { -1 };
@@ -113,12 +131,25 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
         rows.push(row);
     }
 
-    let (reduced, pivots) = rref(rows, species_count);
+    let initial_matrix = rows.clone();
+    let conservation_equations: Vec<String> = initial_matrix
+        .iter()
+        .map(|row| format_conservation_equation(row, &species_vars))
+        .collect();
+
+    let (reduced, pivots, steps) = rref_with_trace(rows, species_count, &species_vars);
+    let free_columns: Vec<usize> = (0..species_count)
+        .filter(|column| !pivots.contains(column))
+        .collect();
     let basis = nullspace_basis(&reduced, &pivots, species_count);
 
-    let coefficients = match basis.len() {
+    let (chosen_combination, normalized) = match basis.len() {
         0 => return Err(BalanceError::NoSolution),
-        1 => positive_integer_vector(&basis[0])?.ok_or(BalanceError::NoPositiveSolution)?,
+        1 => {
+            let norm =
+                normalize_positive_vector(&basis[0])?.ok_or(BalanceError::NoPositiveSolution)?;
+            (None, norm)
+        }
         free_count => {
             let bound = match free_count {
                 2 => 16,
@@ -126,9 +157,56 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
                 4 => 4,
                 _ => return Err(BalanceError::TooManyFreeVariables(free_count)),
             };
-            search_positive_combination(&basis, bound)?
-                .ok_or(BalanceError::NoPositiveSolution)?
+            let (chosen, norm) = search_positive_combination(&basis, bound)?
+                .ok_or(BalanceError::NoPositiveSolution)?;
+            (Some(chosen), norm)
         }
+    };
+
+    let single_free = free_columns.len() == 1;
+    let parametric_lines: Vec<String> = (0..species_count)
+        .map(|col| {
+            if let Some(free_idx) = free_columns.iter().position(|&c| c == col) {
+                format_parametric_expr(
+                    &species_vars[col],
+                    &[(Rational::ONE, free_idx)],
+                    single_free,
+                )
+            } else {
+                let pivot_row = pivots
+                    .iter()
+                    .position(|&p| p == col)
+                    .expect("cột không tự do phải nằm trong pivots");
+                let terms: Vec<(Rational, usize)> = free_columns
+                    .iter()
+                    .enumerate()
+                    .map(|(free_idx, &free_col)| (-reduced[pivot_row][free_col], free_idx))
+                    .collect();
+                format_parametric_expr(&species_vars[col], &terms, single_free)
+            }
+        })
+        .collect();
+
+    let coefficients = normalized.coefficients;
+    let explanation = BalanceExplanation {
+        species: species_vars,
+        symbolic_equation,
+        row_labels,
+        conservation_equations,
+        initial_matrix,
+        steps,
+        rref_matrix: reduced,
+        derivation: CoefficientDerivation {
+            pivot_columns: pivots,
+            free_columns,
+            parametric_lines,
+            basis_vectors: basis,
+            chosen_combination,
+            rational_solution: normalized.rational_solution,
+            denominator_lcm: normalized.denominator_lcm,
+            gcd_divisor: normalized.gcd_divisor,
+            final_coefficients: coefficients.clone(),
+        },
     };
 
     // Đối chiếu lại để tạo bảng kiểm chứng.
@@ -177,14 +255,20 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
         coefficients,
         element_balances,
         charge_balance,
+        explanation,
     })
 }
 
-/// Khử Gauss–Jordan trên trường hữu tỉ. Trả về ma trận rút gọn và các cột pivot.
-fn rref(mut rows: Vec<Vec<Rational>>, columns: usize) -> (Vec<Vec<Rational>>, Vec<usize>) {
+/// Khử Gauss–Jordan trên trường hữu tỉ, đồng thời ghi lại từng bước biến đổi hàng.
+fn rref_with_trace(
+    mut rows: Vec<Vec<Rational>>,
+    columns: usize,
+    species_vars: &[crate::chemistry::steps::SpeciesVar],
+) -> (Vec<Vec<Rational>>, Vec<usize>, Vec<GaussJordanStep>) {
     let row_count = rows.len();
     let mut pivot_row = 0;
     let mut pivots = Vec::new();
+    let mut steps = Vec::new();
 
     for column in 0..columns {
         if pivot_row >= row_count {
@@ -193,11 +277,23 @@ fn rref(mut rows: Vec<Vec<Rational>>, columns: usize) -> (Vec<Vec<Rational>>, Ve
         let Some(found) = (pivot_row..row_count).find(|&r| !rows[r][column].is_zero()) else {
             continue;
         };
-        rows.swap(pivot_row, found);
+
+        let mut ops = Vec::new();
+        if found != pivot_row {
+            rows.swap(pivot_row, found);
+            ops.push(format!(
+                "Hoán đổi {} ↔ {}",
+                row_label(pivot_row),
+                row_label(found)
+            ));
+        }
 
         let pivot = rows[pivot_row][column];
-        for value in rows[pivot_row].iter_mut() {
-            *value = *value / pivot;
+        if pivot != Rational::ONE {
+            for value in rows[pivot_row].iter_mut() {
+                *value = *value / pivot;
+            }
+            ops.push(format_scale_op(pivot_row, pivot));
         }
 
         for row in 0..row_count {
@@ -205,19 +301,46 @@ fn rref(mut rows: Vec<Vec<Rational>>, columns: usize) -> (Vec<Vec<Rational>>, Ve
                 continue;
             }
             let factor = rows[row][column];
-            if factor.is_zero() {
-                continue;
-            }
+            ops.push(format_elim_op(row, pivot_row, factor));
             for c in 0..columns {
                 rows[row][c] = rows[row][c] - factor * rows[pivot_row][c];
             }
+        }
+
+        if !ops.is_empty() {
+            let var = &species_vars[column];
+            steps.push(GaussJordanStep {
+                title: format!(
+                    "Bước {}: Khử theo cột {} ({}) tại hàng {}",
+                    steps.len() + 1,
+                    var.var_name,
+                    var.formula,
+                    row_label(pivot_row)
+                ),
+                operations: ops,
+                pivot_row: Some(pivot_row),
+                pivot_col: Some(column),
+                matrix: rows.clone(),
+            });
         }
 
         pivots.push(column);
         pivot_row += 1;
     }
 
-    (rows, pivots)
+    if steps.is_empty() {
+        steps.push(GaussJordanStep {
+            title: String::from("Bước 1: Kiểm tra dạng bậc thang rút gọn"),
+            operations: vec![String::from(
+                "Ma trận đã ở sẵn dạng bậc thang rút gọn (RREF), không cần biến đổi thêm.",
+            )],
+            pivot_row: None,
+            pivot_col: None,
+            matrix: rows.clone(),
+        });
+    }
+
+    (rows, pivots, steps)
 }
 
 /// Cơ sở hạt nhân từ ma trận rút gọn: mỗi cột tự do tạo một vector.
@@ -246,22 +369,28 @@ fn nullspace_basis(
 /// Chuẩn hoá vector hữu tỉ thành hệ số nguyên dương nguyên thuỷ.
 ///
 /// Trả về `Ok(None)` nếu vector có phần tử bằng 0 hoặc trộn dấu.
-fn positive_integer_vector(vector: &[Rational]) -> Result<Option<Vec<u32>>, BalanceError> {
+fn normalize_positive_vector(
+    vector: &[Rational],
+) -> Result<Option<NormalizedVector>, BalanceError> {
     let all_positive = vector.iter().all(|value| value.is_positive());
     let all_negative = vector.iter().all(|value| value.is_negative());
     if !all_positive && !all_negative {
         return Ok(None);
     }
     let sign = if all_positive { 1 } else { -1 };
+    let rational_solution: Vec<Rational> = vector
+        .iter()
+        .map(|&value| if sign < 0 { -value } else { value })
+        .collect();
 
     let mut denominator_lcm: i128 = 1;
-    for value in vector {
+    for value in &rational_solution {
         denominator_lcm = lcm(denominator_lcm, value.denominator());
     }
 
-    let mut integers = Vec::with_capacity(vector.len());
-    for value in vector {
-        let scaled = value.numerator() * (denominator_lcm / value.denominator()) * sign;
+    let mut integers = Vec::with_capacity(rational_solution.len());
+    for value in &rational_solution {
+        let scaled = value.numerator() * (denominator_lcm / value.denominator());
         integers.push(scaled);
     }
 
@@ -279,19 +408,45 @@ fn positive_integer_vector(vector: &[Rational]) -> Result<Option<Vec<u32>>, Bala
             u32::try_from(normalized).map_err(|_| BalanceError::CoefficientOverflow)?;
         result.push(coefficient);
     }
-    Ok(Some(result))
+    Ok(Some(NormalizedVector {
+        coefficients: result,
+        rational_solution,
+        denominator_lcm,
+        gcd_divisor: divisor,
+    }))
 }
 
 /// Với không gian nghiệm nhiều chiều, tìm tổ hợp nguyên của các vector cơ sở
 /// cho nghiệm dương có tổng hệ số nhỏ nhất trong phạm vi `bound`.
+///
+/// Tổ hợp được lưu ở dạng chuẩn: đổi dấu nếu cả vector lẫn hệ số đều âm, rồi
+/// chia hết cho ƯCLN của các hệ số, để phần giải thích luôn hiển thị tổ hợp
+/// nguyên tố giản và nghiệm hữu tỉ dương tương ứng (thay vì một bội lớn bất kỳ).
 fn search_positive_combination(
     basis: &[Vec<Rational>],
     bound: i128,
-) -> Result<Option<Vec<u32>>, BalanceError> {
+) -> Result<Option<(Vec<i128>, NormalizedVector)>, BalanceError> {
     let dimension = basis.len();
     let species_count = basis[0].len();
     let mut chosen = vec![0i128; dimension];
-    let mut best: Option<Vec<u32>> = None;
+    let mut best: Option<(Vec<i128>, NormalizedVector)> = None;
+
+    fn candidate_key(
+        factors: &[i128],
+        normalized: &NormalizedVector,
+    ) -> (u128, u32, Vec<u32>, i128, i128, Vec<i128>) {
+        let (sum, max, coefficients) = score(&normalized.coefficients);
+        let factor_l1 = factors.iter().map(|value| value.abs()).sum();
+        let factor_max = factors.iter().map(|value| value.abs()).max().unwrap_or(0);
+        (
+            sum,
+            max,
+            coefficients,
+            factor_l1,
+            factor_max,
+            factors.to_vec(),
+        )
+    }
 
     fn recurse(
         index: usize,
@@ -300,14 +455,15 @@ fn search_positive_combination(
         basis: &[Vec<Rational>],
         species_count: usize,
         chosen: &mut [i128],
-        best: &mut Option<Vec<u32>>,
+        best: &mut Option<(Vec<i128>, NormalizedVector)>,
     ) -> Result<(), BalanceError> {
         if index == dimension {
             if chosen.iter().all(|&value| value == 0) {
                 return Ok(());
             }
+            let mut factors = chosen.to_vec();
             let mut combination = vec![Rational::ZERO; species_count];
-            for (factor, vector) in chosen.iter().zip(basis.iter()) {
+            for (factor, vector) in factors.iter().zip(basis.iter()) {
                 if *factor == 0 {
                     continue;
                 }
@@ -316,13 +472,45 @@ fn search_positive_combination(
                     *slot = *slot + factor * *component;
                 }
             }
-            if let Some(candidate) = positive_integer_vector(&combination)? {
+
+            let all_positive = combination.iter().all(|value| value.is_positive());
+            let all_negative = combination.iter().all(|value| value.is_negative());
+            if !all_positive && !all_negative {
+                return Ok(());
+            }
+            if all_negative {
+                for factor in &mut factors {
+                    *factor = -*factor;
+                }
+                for value in &mut combination {
+                    *value = -*value;
+                }
+            }
+
+            // Rút gọn bội chung của tổ hợp để giữ hệ số nhỏ, dễ đọc.
+            let common = factors
+                .iter()
+                .fold(0i128, |acc, value| gcd_i128(acc, *value));
+            if common > 1 {
+                for factor in &mut factors {
+                    *factor /= common;
+                }
+                let common = Rational::from_integer(common);
+                for value in &mut combination {
+                    *value = *value / common;
+                }
+            }
+
+            if let Some(candidate) = normalize_positive_vector(&combination)? {
+                let key = candidate_key(&factors, &candidate);
                 let replace = match best {
                     None => true,
-                    Some(current) => score(&candidate) < score(current),
+                    Some((current_factors, current)) => {
+                        key < candidate_key(current_factors, current)
+                    }
                 };
                 if replace {
-                    *best = Some(candidate);
+                    *best = Some((factors, candidate));
                 }
             }
             return Ok(());
@@ -406,14 +594,8 @@ mod tests {
             coefficients("Ca(OH)2 + H3PO4 -> Ca3(PO4)2 + H2O"),
             vec![3, 2, 1, 6]
         );
-        assert_eq!(
-            coefficients("CuSO4·5H2O -> CuSO4 + H2O"),
-            vec![1, 1, 5]
-        );
-        assert_eq!(
-            coefficients("CuSO4*5H2O -> CuSO4 + H2O"),
-            vec![1, 1, 5]
-        );
+        assert_eq!(coefficients("CuSO4·5H2O -> CuSO4 + H2O"), vec![1, 1, 5]);
+        assert_eq!(coefficients("CuSO4*5H2O -> CuSO4 + H2O"), vec![1, 1, 5]);
     }
 
     #[test]
@@ -424,7 +606,12 @@ mod tests {
         let charge = result.charge_balance.unwrap();
         assert_eq!(charge.left, 2);
         assert_eq!(charge.right, 2);
-        assert!(result.element_balances.iter().all(|row| row.left == row.right));
+        assert!(
+            result
+                .element_balances
+                .iter()
+                .all(|row| row.left == row.right)
+        );
     }
 
     #[test]
@@ -489,5 +676,88 @@ mod tests {
             .find(|row| row.element == "H")
             .unwrap();
         assert_eq!((hydrogen.left, hydrogen.right), (8, 8));
+    }
+
+    #[test]
+    fn giai_thich_tung_buoc_day_du_va_chinh_xac() {
+        let equation = parse_equation("CH4 + O2 -> CO2 + H2O").unwrap();
+        let result = balance(&equation).unwrap();
+        let exp = &result.explanation;
+
+        assert_eq!(exp.species.len(), 4);
+        assert_eq!(exp.row_labels, vec!["H", "C", "O"]);
+        assert_eq!(exp.initial_matrix.len(), 3);
+        assert!(!exp.steps.is_empty());
+        assert_eq!(exp.derivation.denominator_lcm, 2);
+        assert_eq!(exp.derivation.final_coefficients, vec![1, 2, 1, 2]);
+        assert_eq!(exp.derivation.parametric_lines.len(), 4);
+
+        // Trường hợp đa nghiệm: C + O2 -> CO + CO2
+        let multi = parse_equation("C + O2 -> CO + CO2").unwrap();
+        let multi_res = balance(&multi).unwrap();
+        assert_eq!(multi_res.explanation.derivation.basis_vectors.len(), 2);
+        assert!(
+            multi_res
+                .explanation
+                .derivation
+                .chosen_combination
+                .is_some()
+        );
+        assert_eq!(
+            multi_res.explanation.derivation.parametric_lines,
+            vec![
+                "x₁ (C) = t₁ + t₂",
+                "x₂ (O₂) = (1/2)t₁ + t₂",
+                "x₃ (CO) = t₁",
+                "x₄ (CO₂) = t₂",
+            ]
+        );
+        assert_eq!(
+            multi_res.explanation.derivation.chosen_combination,
+            Some(vec![2, 1])
+        );
+        assert_eq!(
+            multi_res.explanation.derivation.final_coefficients,
+            vec![3, 2, 2, 1]
+        );
+    }
+
+    #[test]
+    fn giai_thich_phuc_tap_ghi_dung_tung_buoc() {
+        let raw = "K₄[Fe(CN)₆] + KMnO₄ + H₂SO₄ → K₂SO₄ + MnSO₄ + Fe₂(SO₄)₃ + HNO₃ + CO₂ + H₂O";
+        let equation = parse_equation(raw).unwrap();
+        let result = balance(&equation).unwrap();
+        let exp = &result.explanation;
+
+        assert_eq!(
+            exp.row_labels,
+            vec!["H", "C", "N", "O", "S", "K", "Mn", "Fe"]
+        );
+        assert_eq!(exp.species.len(), 9);
+        assert_eq!(exp.conservation_equations.len(), 8);
+        assert_eq!(exp.conservation_equations[0], "2x₃ − x₇ − 2x₉ = 0");
+        assert_eq!(exp.conservation_equations[7], "x₁ − 2x₆ = 0");
+
+        assert_eq!(exp.steps.len(), 8);
+        for step in &exp.steps {
+            assert!(step.title.starts_with("Bước "));
+            assert_eq!(step.matrix.len(), 8);
+            assert!(step.matrix.iter().all(|row| row.len() == 9));
+        }
+        assert_eq!(exp.rref_matrix[7][7], Rational::ONE);
+        assert_eq!(exp.rref_matrix[7][8], Rational::new(-15, 47));
+
+        let deriv = &exp.derivation;
+        assert_eq!(deriv.pivot_columns, vec![0, 1, 2, 3, 4, 5, 6, 7]);
+        assert_eq!(deriv.free_columns, vec![8]);
+        assert_eq!(deriv.chosen_combination, None);
+        assert_eq!(deriv.parametric_lines[0], "x₁ (K₄[Fe(CN)₆]) = (5/94)t");
+        assert_eq!(deriv.parametric_lines[8], "x₉ (H₂O) = t");
+        assert_eq!(deriv.denominator_lcm, 188);
+        assert_eq!(deriv.gcd_divisor, 1);
+        assert_eq!(
+            deriv.final_coefficients,
+            vec![10, 122, 218, 81, 122, 5, 60, 60, 188]
+        );
     }
 }

@@ -11,9 +11,12 @@ pub mod error;
 pub mod formula;
 pub mod parser;
 pub mod rational;
+pub mod steps;
 
 pub use balance::{BalanceError, BalancedEquation, ChargeBalance, ElementBalance, balance};
+pub use elements::{ElementCategory, ElementInfo, element_info, elements_in_table};
 pub use equation::{Arrow, Equation, Species};
 pub use error::{ParseError, ParseErrorKind};
 pub use formula::{Formula, FormulaItem, State};
 pub use parser::parse_equation;
+pub use steps::{BalanceExplanation, CoefficientDerivation, GaussJordanStep, SpeciesVar};
