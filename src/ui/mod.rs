@@ -25,8 +25,8 @@ use crate::chemistry::steps::{
 
 slint::include_modules!();
 
-const PARSE_HINT: &str = "Gợi ý: nguyên tố viết hoa chữ cái đầu (Fe, Cl, Na), dùng → hoặc dấu = giữa hai vế, các chất ngăn cách bằng dấu +.";
-const BALANCE_HINT: &str = "Gợi ý: kiểm tra mỗi nguyên tố có mặt ở cả hai vế, công thức viết đúng và tổng điện tích hai vế phù hợp.";
+const PARSE_HINT: &str = "Gợi ý: ký hiệu nguyên tố viết hoa chữ cái đầu (Fe, Cl, Na); dùng → hoặc dấu = giữa hai vế; các chất ngăn cách bằng dấu +.";
+const BALANCE_HINT: &str = "Gợi ý: kiểm tra mỗi nguyên tố có mặt ở cả hai vế, công thức viết đúng và tổng điện tích ở hai vế bằng nhau.";
 
 const COPIED_RESET: Duration = Duration::from_millis(1800);
 const COPY_FAILED_RESET: Duration = Duration::from_millis(2600);
@@ -448,7 +448,7 @@ fn build_explanation_data(exp: &BalanceExplanation) -> BalanceExplanationData {
         .map(|line| SharedString::from(line.as_str()))
         .collect();
 
-    // Trong các bước biến đổi hàng, tên hàng H₁, H₂, ... là vị trí hàng
+    // Trong các bước biến đổi hàng, tên hàng R1, R2, ... là vị trí hàng
     // (khớp với phép biến đổi được ghi), không còn là tên nguyên tố ban đầu.
     let row_positions: Vec<String> = (0..exp.row_labels.len()).map(row_label).collect();
 
@@ -516,17 +516,17 @@ fn build_explanation_data(exp: &BalanceExplanation) -> BalanceExplanationData {
 
     let scaling_summary = if deriv.denominator_lcm > 1 && deriv.gcd_divisor > 1 {
         format!(
-            "Nhân với BCNN các mẫu số = {} rồi rút gọn cho ƯCLN = {} để được bộ nguyên dương nhỏ nhất.",
+            "Nhân tất cả thành phần với BCNN của các mẫu số = {} rồi chia cho ƯCLN = {} để thu được bộ hệ số nguyên dương nhỏ nhất.",
             deriv.denominator_lcm, deriv.gcd_divisor
         )
     } else if deriv.denominator_lcm > 1 {
         format!(
-            "Nhân tất cả thành phần với BCNN các mẫu số = {} để khử phân số.",
+            "Nhân tất cả thành phần với BCNN của các mẫu số = {} để khử phân số.",
             deriv.denominator_lcm
         )
     } else if deriv.gcd_divisor > 1 {
         format!(
-            "Chia tất cả thành phần cho ƯCLN = {} để rút gọn tối đa.",
+            "Chia tất cả thành phần cho ƯCLN = {} để rút gọn về dạng tối giản.",
             deriv.gcd_divisor
         )
     } else {
@@ -969,7 +969,7 @@ mod tests {
         assert_eq!(fe_cell.symbol, "Fe");
         assert!(fe_cell.in_equation);
 
-        // Phần giải thích phức tạp: hàng ma trận dùng vị trí H₁..H₈ (khớp với
+        // Phần giải thích phức tạp: hàng ma trận dùng vị trí R1..R8 (khớp với
         // phép biến đổi), còn hàng ban đầu giữ ký hiệu nguyên tố.
         let raw = "K₄[Fe(CN)₆] + KMnO₄ + H₂SO₄ → K₂SO₄ + MnSO₄ + Fe₂(SO₄)₃ + HNO₃ + CO₂ + H₂O";
         let complex_eq = parse_equation(raw).unwrap();
@@ -980,10 +980,10 @@ mod tests {
         assert_eq!(data.initial_rows.row_data(7).unwrap().label, "Fe");
         assert_eq!(data.steps.row_count(), 8);
         let first_step = data.steps.row_data(0).unwrap();
-        assert_eq!(first_step.rows.row_data(0).unwrap().label, "H₁");
-        assert_eq!(first_step.rows.row_data(7).unwrap().label, "H₈");
-        assert_eq!(data.rref_rows.row_data(0).unwrap().label, "H₁");
-        assert_eq!(data.rref_rows.row_data(7).unwrap().label, "H₈");
+        assert_eq!(first_step.rows.row_data(0).unwrap().label, "R1");
+        assert_eq!(first_step.rows.row_data(7).unwrap().label, "R8");
+        assert_eq!(data.rref_rows.row_data(0).unwrap().label, "R1");
+        assert_eq!(data.rref_rows.row_data(7).unwrap().label, "R8");
         assert!(
             data.basis_summary
                 .contains("Vector nghiệm cơ sở (ứng với t = 1): (5/94, 61/94, 109/94, 81/188, 61/94, 5/188, 15/47, 15/47, 1).")

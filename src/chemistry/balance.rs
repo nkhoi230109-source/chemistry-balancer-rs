@@ -31,7 +31,7 @@ impl fmt::Display for BalanceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             BalanceError::NoSolution => f.write_str(
-                "Không thể cân bằng phương trình này: các nguyên tố không thể bảo toàn đồng thời.",
+                "Không thể cân bằng phương trình này: hệ ràng buộc bảo toàn chỉ có nghiệm tầm thường (mọi hệ số bằng 0).",
             ),
             BalanceError::NoPositiveSolution => f.write_str(
                 "Không tìm thấy bộ hệ số nguyên dương cho tất cả các chất. Hãy kiểm tra lại công thức hoặc sản phẩm.",
@@ -332,7 +332,7 @@ fn rref_with_trace(
         steps.push(GaussJordanStep {
             title: String::from("Bước 1: Kiểm tra dạng bậc thang rút gọn"),
             operations: vec![String::from(
-                "Ma trận đã ở sẵn dạng bậc thang rút gọn (RREF), không cần biến đổi thêm.",
+                "Ma trận đã ở dạng bậc thang rút gọn (RREF), không cần biến đổi thêm.",
             )],
             pivot_row: None,
             pivot_col: None,

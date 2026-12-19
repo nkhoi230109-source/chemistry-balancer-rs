@@ -146,13 +146,13 @@ export component InputCard inherits Rectangle {
                     }
                 }
 
-                if root.text == "" : Text {
-                    text: "Công thức sẽ được hiển thị đẹp tại đây khi bạn nhập.";
+                /*if root.text == "" : Text {
+                    text: "Công thức sẽ được định dạng và hiển thị tại đây khi bạn nhập.";
                     font-family: Theme.font-family;
                     font-size: 14px;
                     color: Theme.muted;
                     wrap: word-wrap;
-                }
+                }*/
 
                 if root.text != "" : StyledText {
                     text: root.preview;

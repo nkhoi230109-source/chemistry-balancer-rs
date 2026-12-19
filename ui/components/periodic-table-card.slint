@@ -221,7 +221,7 @@ export component PeriodicTableCard inherits Rectangle {
                 }
 
                 Text {
-                    text: "Nhấn vào nguyên tố bất kỳ để xem số hiệu, nguyên tử khối, cấu hình electron và thông tin cơ bản.";
+                    text: "Bấm vào nguyên tố bất kỳ để xem số hiệu, nguyên tử khối, cấu hình electron và thông tin cơ bản.";
                     font-family: Theme.font-family;
                     font-size: 12.5px;
                     color: Theme.ink-secondary;
@@ -255,7 +255,7 @@ export component PeriodicTableCard inherits Rectangle {
                     y: 0;
                     width: parent.width - 24px;
                     height: parent.height;
-                    text: "Tìm ký hiệu, tên hoặc Z (vd: Fe, Sắt, 26)";
+                    text: "Tìm ký hiệu, tên hoặc Z (ví dụ: Fe, Sắt, 26)";
                     font-family: Theme.font-family;
                     font-size: 12.5px;
                     color: Theme.muted;
@@ -538,7 +538,7 @@ export component PeriodicTableCard inherits Rectangle {
                             value: root.selected-detail.electronegativity;
                         }
                         StatBox {
-                            label: "TRẠNG THÁI (ĐK THƯỜNG)";
+                            label: "TRẠNG THÁI (ĐIỀU KIỆN THƯỜNG)";
                             value: root.selected-detail.state;
                         }
                     }

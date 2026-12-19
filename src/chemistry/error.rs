@@ -46,7 +46,7 @@ impl ParseError {
                 "Mỗi vế của phương trình cần có ít nhất một chất.".to_string()
             }
             ParseErrorKind::EmptySpecies => {
-                "Có dấu + hoặc mũi tên bị thiếu chất ở một vế.".to_string()
+                "Có dấu + hoặc mũi tên nhưng thiếu chất ở một bên.".to_string()
             }
             ParseErrorKind::MultipleArrows => "Phương trình chỉ được có một mũi tên.".to_string(),
             ParseErrorKind::UnexpectedChar(ch) => {

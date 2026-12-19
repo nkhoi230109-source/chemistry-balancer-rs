@@ -187,7 +187,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[He] 2s² 2p¹",
         "2.04",
-        "Á kim cứng màu đen, dùng sản xuất thuỷ tinh chịu nhiệt borosilicat và chất bán dẫn.",
+        "Á kim cứng màu đen, dùng để sản xuất thuỷ tinh chịu nhiệt borosilicat và chất bán dẫn.",
     ),
     el(
         6,
@@ -299,7 +299,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ne] 3s²",
         "1.31",
-        "Kim loại nhẹ cháy với ngọn lửa trắng sáng chói; nằm ở tâm phân tử chất diệp lục thực vật.",
+        "Kim loại nhẹ cháy với ngọn lửa trắng sáng chói; nằm ở trung tâm phân tử diệp lục.",
     ),
     el(
         13,
@@ -379,7 +379,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Khí",
         "[Ne] 3s² 3p⁵",
         "3.16",
-        "Khí màu vàng lục có tính oxi hoá mạnh, dùng khử trùng nước và sản xuất nhựa PVC.",
+        "Khí màu vàng lục có tính oxi hoá mạnh, dùng để khử trùng nước và sản xuất nhựa PVC.",
     ),
     el(
         18,
@@ -427,7 +427,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 4s²",
         "1.00",
-        "Kim loại kiềm thổ tạo nên đá vôi CaCO₃, thạch cao và thành phần chính của xương, răng.",
+        "Kim loại kiềm thổ tạo nên đá vôi CaCO₃, thạch cao và là thành phần chính của xương, răng.",
     ),
     el(
         21,
@@ -443,7 +443,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 3d¹ 4s²",
         "1.36",
-        "Kim loại chuyển tiếp nhẹ màu trắng bạc, dùng pha hợp kim nhôm–scandi trong hàng không.",
+        "Kim loại chuyển tiếp nhẹ màu trắng bạc, dùng để pha hợp kim nhôm–scandi trong hàng không.",
     ),
     el(
         22,
@@ -475,7 +475,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 3d³ 4s²",
         "1.63",
-        "Kim loại cứng dùng tăng độ bền thép; oxit V₂O₅ là xúc tác quan trọng sản xuất H₂SO₄.",
+        "Kim loại cứng dùng để tăng độ bền thép; oxit V₂O₅ là xúc tác quan trọng sản xuất H₂SO₄.",
     ),
     el(
         24,
@@ -491,7 +491,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 3d⁵ 4s¹",
         "1.66",
-        "Kim loại rất cứng, sáng bóng, dùng mạ chống gỉ và tạo thép không gỉ (inox); có nhiều số oxi hoá.",
+        "Kim loại rất cứng, sáng bóng, dùng để mạ chống gỉ và tạo thép không gỉ (inox); có nhiều số oxi hoá.",
     ),
     el(
         25,
@@ -555,7 +555,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 3d⁸ 4s²",
         "1.91",
-        "Kim loại chống ăn mòn tốt, dùng mạ bảo vệ, chế tạo thép không gỉ và xúc tác hiđro hoá.",
+        "Kim loại chống ăn mòn tốt, dùng để mạ bảo vệ, chế tạo thép không gỉ và xúc tác hiđro hoá.",
     ),
     el(
         29,
@@ -587,7 +587,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 3d¹⁰ 4s²",
         "1.65",
-        "Kim loại màu lam trắng, dùng mạ chống ăn mòn cho thép (tôn mạ kẽm) và làm cực âm pin khô.",
+        "Kim loại màu lam trắng, dùng để mạ chống ăn mòn cho thép (tôn mạ kẽm) và làm cực âm pin khô.",
     ),
     el(
         31,
@@ -603,7 +603,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Ar] 3d¹⁰ 4s² 4p¹",
         "1.81",
-        "Kim loại nóng chảy ở 29.8 °C (tan ngay trên lòng bàn tay); hợp chất GaAs dùng trong chip cao tần và LED.",
+        "Kim loại nóng chảy ở 29.8 °C (nóng chảy ngay trên lòng bàn tay); hợp chất GaAs dùng trong chip cao tần và LED.",
     ),
     el(
         32,
@@ -699,7 +699,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Kr] 5s¹",
         "0.82",
-        "Kim loại kiềm rất mềm và rất hoạt động, tự bốc cháy trong không khí ẩm; dùng trong đồng hồ nguyên tử.",
+        "Kim loại kiềm rất mềm và có hoạt tính hoá học mạnh, tự bốc cháy trong không khí ẩm; dùng trong đồng hồ nguyên tử.",
     ),
     el(
         38,
@@ -763,7 +763,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Kr] 4d⁴ 5s¹",
         "1.6",
-        "Kim loại siêu dẫn dùng chế tạo nam châm máy chụp cộng hưởng từ MRI và máy gia tốc hạt.",
+        "Kim loại siêu dẫn dùng để chế tạo nam châm máy chụp cộng hưởng từ MRI và máy gia tốc hạt.",
     ),
     el(
         42,
@@ -779,7 +779,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Kr] 4d⁵ 5s¹",
         "2.16",
-        "Kim loại có điểm nóng chảy rất cao (2623 °C), dùng tăng độ cứng thép hợp kim.",
+        "Kim loại có điểm nóng chảy rất cao (2623 °C), dùng để tăng độ cứng thép hợp kim.",
     ),
     el(
         43,
@@ -1003,7 +1003,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Xe] 6s²",
         "0.89",
-        "Kim loại kiềm thổ hoạt động mạnh; BaSO₄ không tan dùng làm chất cản quang chụp X-quang tiêu hoá.",
+        "Kim loại kiềm thổ hoạt động hoá học mạnh; BaSO₄ không tan dùng làm chất cản quang chụp X-quang tiêu hoá.",
     ),
     el(
         57,
@@ -1163,7 +1163,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Xe] 4f¹⁰ 6s²",
         "1.22",
-        "Bổ sung vào nam châm neodymium giúp giữ từ tính ổn định ở nhiệt độ cao trong xe điện và tuabin gió.",
+        "Được bổ sung vào nam châm neodymium giúp giữ từ tính ổn định ở nhiệt độ cao trong xe điện và tuabin gió.",
     ),
     el(
         67,
@@ -1387,7 +1387,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Lỏng",
         "[Xe] 4f¹⁴ 5d¹⁰ 6s²",
         "2.00",
-        "Kim loại duy nhất ở thể lỏng ở nhiệt độ phòng; dùng trong một số thiết bị đo áp suất và đèn phóng điện.",
+        "Kim loại duy nhất ở thể lỏng trong điều kiện thường; dùng trong một số thiết bị đo áp suất và đèn phóng điện.",
     ),
     el(
         81,
@@ -1435,7 +1435,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p³",
         "2.02",
-        "Kim loại nặng ít độc nhất, tạo tinh thể bậc thang óng ánh nhiều màu và thay thế chì trong hợp kim hàn.",
+        "Kim loại nặng có độc tính thấp nhất, tạo tinh thể bậc thang óng ánh nhiều màu và thay thế chì trong hợp kim hàn.",
     ),
     el(
         84,
@@ -1451,7 +1451,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Xe] 4f¹⁴ 5d¹⁰ 6s² 6p⁴",
         "2.0",
-        "Nguyên tố phóng xạ mạnh do Marie và Pierre Curie phát hiện năm 1898.",
+        "Nguyên tố phóng xạ mạnh được Marie và Pierre Curie phát hiện năm 1898.",
     ),
     el(
         85,
@@ -1499,7 +1499,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Rn] 7s¹",
         "0.7",
-        "Kim loại kiềm nặng nhất và cực kỳ kém bền phóng xạ (chu kì bán rã khoảng 22 phút).",
+        "Kim loại kiềm nặng nhất và cực kỳ không bền do phóng xạ (chu kì bán rã khoảng 22 phút).",
     ),
     el(
         88,
@@ -1547,7 +1547,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Rắn",
         "[Rn] 6d² 7s²",
         "1.3",
-        "Kim loại phóng xạ chu kì bán rã rất dài, được nghiên cứu làm nhiên liệu cho lò phản ứng thế hệ mới.",
+        "Kim loại phóng xạ có chu kì bán rã rất dài, được nghiên cứu làm nhiên liệu cho lò phản ứng thế hệ mới.",
     ),
     el(
         91,
@@ -1707,7 +1707,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Nhân tạo",
         "[Rn] 5f¹² 7s²",
         "1.3",
-        "Nguyên tố nặng nhất có thể tạo thành bằng phương pháp bắn phá neutron vào nguyên tố nhẹ hơn.",
+        "Nguyên tố nặng nhất có thể tạo thành bằng cách bắn phá nguyên tố nhẹ hơn bằng neutron.",
     ),
     el(
         101,
@@ -1867,7 +1867,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Nhân tạo",
         "[Rn] 5f¹⁴ 6d⁸ 7s²",
         "—",
-        "Nguyên tố siêu nặng nhóm 10 tổng hợp tại viện GSI ở Darmstadt (Đức).",
+        "Nguyên tố siêu nặng nhóm 10 tổng hợp tại Viện GSI ở Darmstadt (Đức).",
     ),
     el(
         111,
@@ -1979,7 +1979,7 @@ pub const ELEMENT_INFOS: [ElementInfo; 118] = [
         "Nhân tạo",
         "[Rn] 5f¹⁴ 6d¹⁰ 7s² 7p⁵",
         "—",
-        "Nguyên tố thuộc cột Halogen (nhóm 17) nhưng dự đoán có nhiều tính chất gần với á kim.",
+        "Nguyên tố thuộc nhóm Halogen (nhóm 17) nhưng được dự đoán có nhiều tính chất gần với á kim.",
     ),
     el(
         118,

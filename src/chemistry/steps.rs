@@ -73,13 +73,9 @@ pub fn var_label(index: usize) -> String {
     out
 }
 
-/// Tạo nhãn hàng `H₁`, `H₂`, ... cho phép biến đổi sơ cấp theo hàng.
+/// Tạo nhãn hàng `R1`, `R2`, ... cho phép biến đổi sơ cấp theo hàng.
 pub fn row_label(index: usize) -> String {
-    let mut out = String::from("H");
-    for ch in (index + 1).to_string().chars() {
-        out.push(subscript_char(ch));
-    }
-    out
+    format!("R{}", index + 1)
 }
 
 fn subscript_char(ch: char) -> char {
@@ -170,7 +166,7 @@ pub fn format_conservation_equation(row: &[Rational], vars: &[SpeciesVar]) -> St
     out
 }
 
-/// Định dạng phép nhân/chia chuẩn hoá hàng trục về 1.
+/// Định dạng phép nhân/chia chuẩn hoá hàng pivot về 1.
 pub fn format_scale_op(pivot_row: usize, pivot: Rational) -> String {
     let h = row_label(pivot_row);
     let inv = Rational::ONE / pivot;
@@ -187,7 +183,7 @@ pub fn format_scale_op(pivot_row: usize, pivot: Rational) -> String {
     }
 }
 
-/// Định dạng phép khử `H_target ← H_target − factor·H_pivot`.
+/// Định dạng phép khử `R_target ← R_target − factor·R_pivot`.
 pub fn format_elim_op(target_row: usize, pivot_row: usize, factor: Rational) -> String {
     let ht = row_label(target_row);
     let hp = row_label(pivot_row);
@@ -328,16 +324,16 @@ mod tests {
 
     #[test]
     fn dinh_dang_phep_bien_doi_hang() {
-        assert_eq!(format_scale_op(0, Rational::from_integer(4)), "H₁ ← H₁ / 4");
-        assert_eq!(format_scale_op(1, Rational::from_integer(-1)), "H₂ ← −H₂");
-        assert_eq!(format_scale_op(0, Rational::new(3, 2)), "H₁ ← (2/3)·H₁");
+        assert_eq!(format_scale_op(0, Rational::from_integer(4)), "R1 ← R1 / 4");
+        assert_eq!(format_scale_op(1, Rational::from_integer(-1)), "R2 ← −R2");
+        assert_eq!(format_scale_op(0, Rational::new(3, 2)), "R1 ← (2/3)·R1");
         assert_eq!(
             format_elim_op(1, 0, Rational::from_integer(2)),
-            "H₂ ← H₂ − 2·H₁"
+            "R2 ← R2 − 2·R1"
         );
         assert_eq!(
             format_elim_op(2, 0, Rational::new(-1, 2)),
-            "H₃ ← H₃ + (1/2)·H₁"
+            "R3 ← R3 + (1/2)·R1"
         );
     }
 
