@@ -19,16 +19,29 @@ impl Rational {
 
     /// Tạo phân số và tự động rút gọn. `den` khác 0.
     pub fn new(num: i128, den: i128) -> Self {
-        assert!(den != 0, "mẫu số không được bằng 0");
-        if num == 0 {
-            return Self::ZERO;
+        Self::checked_new(num, den).expect("mẫu số không được bằng 0 hoặc tràn số")
+    }
+
+    /// Tạo phân số có kiểm tra tràn số. Trả về `None` nếu `den == 0` hoặc
+    /// phép chuẩn hoá dấu vượt quá giới hạn `i128`.
+    pub fn checked_new(num: i128, den: i128) -> Option<Self> {
+        if den == 0 {
+            return None;
         }
-        let (num, den) = if den < 0 { (-num, -den) } else { (num, den) };
-        let divisor = gcd(num.unsigned_abs(), den.unsigned_abs()) as i128;
-        Self {
+        if num == 0 {
+            return Some(Self::ZERO);
+        }
+        let (num, den) = if den < 0 {
+            (num.checked_neg()?, den.checked_neg()?)
+        } else {
+            (num, den)
+        };
+        let divisor = gcd(num.unsigned_abs(), den.unsigned_abs());
+        let divisor = i128::try_from(divisor).ok()?;
+        Some(Self {
             num: num / divisor,
             den: den / divisor,
-        }
+        })
     }
 
     pub fn from_integer(value: i128) -> Self {
@@ -69,6 +82,63 @@ impl Rational {
             den: self.den,
         }
     }
+
+    pub fn checked_neg(self) -> Option<Self> {
+        Some(Self {
+            num: self.num.checked_neg()?,
+            den: self.den,
+        })
+    }
+
+    pub fn checked_add(self, rhs: Self) -> Option<Self> {
+        if self.num == 0 {
+            return Some(rhs);
+        }
+        if rhs.num == 0 {
+            return Some(self);
+        }
+        let common = i128::try_from(gcd(self.den.unsigned_abs(), rhs.den.unsigned_abs())).ok()?;
+        let self_den = self.den / common;
+        let rhs_den = rhs.den / common;
+        let left = self.num.checked_mul(rhs_den)?;
+        let right = rhs.num.checked_mul(self_den)?;
+        let numerator = left.checked_add(right)?;
+        let denominator = self_den.checked_mul(rhs.den)?;
+        Self::checked_new(numerator, denominator)
+    }
+
+    pub fn checked_sub(self, rhs: Self) -> Option<Self> {
+        self.checked_add(rhs.checked_neg()?)
+    }
+
+    pub fn checked_mul(self, rhs: Self) -> Option<Self> {
+        if self.num == 0 || rhs.num == 0 {
+            return Some(Self::ZERO);
+        }
+        let common_left =
+            i128::try_from(gcd(self.num.unsigned_abs(), rhs.den.unsigned_abs())).ok()?;
+        let common_right =
+            i128::try_from(gcd(rhs.num.unsigned_abs(), self.den.unsigned_abs())).ok()?;
+        let numerator = (self.num / common_left).checked_mul(rhs.num / common_right)?;
+        let denominator = (self.den / common_right).checked_mul(rhs.den / common_left)?;
+        Self::checked_new(numerator, denominator)
+    }
+
+    pub fn checked_div(self, rhs: Self) -> Option<Self> {
+        if rhs.num == 0 {
+            return None;
+        }
+        if self.num == 0 {
+            return Some(Self::ZERO);
+        }
+        let common_left =
+            i128::try_from(gcd(self.num.unsigned_abs(), rhs.num.unsigned_abs())).ok()?;
+        let common_right =
+            i128::try_from(gcd(rhs.den.unsigned_abs(), self.den.unsigned_abs())).ok()?;
+        let numerator = (self.num / common_left).checked_mul(rhs.den / common_right)?;
+        let denominator = (self.den / common_right).checked_mul(rhs.num / common_left)?;
+        Self::checked_new(numerator, denominator)
+    }
 }
 
 fn gcd(mut a: u128, mut b: u128) -> u128 {
@@ -91,7 +161,7 @@ impl Add for Rational {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self::Output {
-        Self::new(self.num * rhs.den + rhs.num * self.den, self.den * rhs.den)
+        self.checked_add(rhs).expect("tràn số khi cộng số hữu tỉ")
     }
 }
 
@@ -99,7 +169,7 @@ impl Sub for Rational {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self::Output {
-        Self::new(self.num * rhs.den - rhs.num * self.den, self.den * rhs.den)
+        self.checked_sub(rhs).expect("tràn số khi trừ số hữu tỉ")
     }
 }
 
@@ -107,7 +177,7 @@ impl Mul for Rational {
     type Output = Self;
 
     fn mul(self, rhs: Self) -> Self::Output {
-        Self::new(self.num * rhs.num, self.den * rhs.den)
+        self.checked_mul(rhs).expect("tràn số khi nhân số hữu tỉ")
     }
 }
 
@@ -116,7 +186,7 @@ impl Div for Rational {
 
     fn div(self, rhs: Self) -> Self::Output {
         assert!(!rhs.is_zero(), "không thể chia cho 0");
-        Self::new(self.num * rhs.den, self.den * rhs.num)
+        self.checked_div(rhs).expect("tràn số khi chia số hữu tỉ")
     }
 }
 
@@ -124,10 +194,7 @@ impl Neg for Rational {
     type Output = Self;
 
     fn neg(self) -> Self::Output {
-        Self {
-            num: -self.num,
-            den: self.den,
-        }
+        self.checked_neg().expect("tràn số khi đổi dấu số hữu tỉ")
     }
 }
 

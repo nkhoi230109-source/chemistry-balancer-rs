@@ -7,7 +7,7 @@
 use std::fmt;
 
 use crate::chemistry::equation::Equation;
-use crate::chemistry::rational::{Rational, lcm};
+use crate::chemistry::rational::Rational;
 use crate::chemistry::steps::{
     BalanceExplanation, CoefficientDerivation, GaussJordanStep, build_species_vars,
     format_conservation_equation, format_elim_op, format_parametric_expr, format_scale_op,
@@ -21,10 +21,10 @@ pub enum BalanceError {
     NoSolution,
     /// Có nghiệm nhưng không có nghiệm nào dương ở mọi chất.
     NoPositiveSolution,
-    /// Quá nhiều bậc tự do để tìm nghiệm nhỏ nhất.
-    TooManyFreeVariables(usize),
-    /// Hệ số nguyên vượt quá giới hạn hiển thị.
+    /// Hệ số nguyên vượt quá giới hạn hiển thị hoặc số học vượt i128.
     CoefficientOverflow,
+    /// Phép giải vượt quá giới hạn tính toán an toàn.
+    TooComplex,
 }
 
 impl fmt::Display for BalanceError {
@@ -36,13 +36,12 @@ impl fmt::Display for BalanceError {
             BalanceError::NoPositiveSolution => f.write_str(
                 "Không tìm thấy bộ hệ số nguyên dương cho tất cả các chất. Hãy kiểm tra lại công thức hoặc sản phẩm.",
             ),
-            BalanceError::TooManyFreeVariables(count) => write!(
-                f,
-                "Phương trình có quá nhiều bậc tự do ({count}) để xác định một bộ hệ số duy nhất."
-            ),
             BalanceError::CoefficientOverflow => {
-                f.write_str("Hệ số cân bằng quá lớn để hiển thị.")
+                f.write_str("Hệ số cân bằng quá lớn để tính toán hoặc hiển thị chính xác.")
             }
+            BalanceError::TooComplex => f.write_str(
+                "Phương trình quá phức tạp để giải trong giới hạn tính toán an toàn.",
+            ),
         }
     }
 }
@@ -137,55 +136,46 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
         .map(|row| format_conservation_equation(row, &species_vars))
         .collect();
 
-    let (reduced, pivots, steps) = rref_with_trace(rows, species_count, &species_vars);
+    let (reduced, pivots, steps) = rref_with_trace(rows, species_count, &species_vars)?;
     let free_columns: Vec<usize> = (0..species_count)
         .filter(|column| !pivots.contains(column))
         .collect();
-    let basis = nullspace_basis(&reduced, &pivots, species_count);
+    let basis = nullspace_basis(&reduced, &pivots, species_count)?;
 
-    let (chosen_combination, normalized) = match basis.len() {
-        0 => return Err(BalanceError::NoSolution),
-        1 => {
-            let norm =
-                normalize_positive_vector(&basis[0])?.ok_or(BalanceError::NoPositiveSolution)?;
-            (None, norm)
-        }
-        free_count => {
-            let bound = match free_count {
-                2 => 16,
-                3 => 8,
-                4 => 4,
-                _ => return Err(BalanceError::TooManyFreeVariables(free_count)),
-            };
-            let (chosen, norm) = search_positive_combination(&basis, bound)?
-                .ok_or(BalanceError::NoPositiveSolution)?;
-            (Some(chosen), norm)
-        }
+    let (chosen_combination, normalized) = if basis.is_empty() {
+        return Err(BalanceError::NoSolution);
+    } else if basis.len() == 1 {
+        let norm = normalize_positive_vector(&basis[0])?.ok_or(BalanceError::NoPositiveSolution)?;
+        (None, norm)
+    } else {
+        let (factors, norm) = solve_multi_free(&reduced, &pivots, &free_columns, &basis)?;
+        (Some(factors), norm)
     };
 
     let single_free = free_columns.len() == 1;
-    let parametric_lines: Vec<String> = (0..species_count)
-        .map(|col| {
-            if let Some(free_idx) = free_columns.iter().position(|&c| c == col) {
-                format_parametric_expr(
-                    &species_vars[col],
-                    &[(Rational::ONE, free_idx)],
-                    single_free,
-                )
-            } else {
-                let pivot_row = pivots
-                    .iter()
-                    .position(|&p| p == col)
-                    .expect("cột không tự do phải nằm trong pivots");
-                let terms: Vec<(Rational, usize)> = free_columns
-                    .iter()
-                    .enumerate()
-                    .map(|(free_idx, &free_col)| (-reduced[pivot_row][free_col], free_idx))
-                    .collect();
-                format_parametric_expr(&species_vars[col], &terms, single_free)
+    let mut parametric_lines = Vec::with_capacity(species_count);
+    for (col, species_var) in species_vars.iter().enumerate() {
+        if let Some(free_idx) = free_columns.iter().position(|&c| c == col) {
+            parametric_lines.push(format_parametric_expr(
+                species_var,
+                &[(Rational::ONE, free_idx)],
+                single_free,
+            ));
+        } else {
+            let pivot_row = pivots
+                .iter()
+                .position(|&p| p == col)
+                .expect("cột không tự do phải nằm trong pivots");
+            let mut terms = Vec::with_capacity(free_columns.len());
+            for (free_idx, &free_col) in free_columns.iter().enumerate() {
+                let coefficient = reduced[pivot_row][free_col]
+                    .checked_neg()
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                terms.push((coefficient, free_idx));
             }
-        })
-        .collect();
+            parametric_lines.push(format_parametric_expr(species_var, &terms, single_free));
+        }
+    }
 
     let coefficients = normalized.coefficients;
     let explanation = BalanceExplanation {
@@ -259,12 +249,14 @@ pub fn balance(equation: &Equation) -> Result<BalancedEquation, BalanceError> {
     })
 }
 
+type RrefOutput = (Vec<Vec<Rational>>, Vec<usize>, Vec<GaussJordanStep>);
+
 /// Khử Gauss–Jordan trên trường hữu tỉ, đồng thời ghi lại từng bước biến đổi hàng.
 fn rref_with_trace(
     mut rows: Vec<Vec<Rational>>,
     columns: usize,
     species_vars: &[crate::chemistry::steps::SpeciesVar],
-) -> (Vec<Vec<Rational>>, Vec<usize>, Vec<GaussJordanStep>) {
+) -> Result<RrefOutput, BalanceError> {
     let row_count = rows.len();
     let mut pivot_row = 0;
     let mut pivots = Vec::new();
@@ -291,7 +283,9 @@ fn rref_with_trace(
         let pivot = rows[pivot_row][column];
         if pivot != Rational::ONE {
             for value in rows[pivot_row].iter_mut() {
-                *value = *value / pivot;
+                *value = value
+                    .checked_div(pivot)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
             }
             ops.push(format_scale_op(pivot_row, pivot));
         }
@@ -303,7 +297,12 @@ fn rref_with_trace(
             let factor = rows[row][column];
             ops.push(format_elim_op(row, pivot_row, factor));
             for c in 0..columns {
-                rows[row][c] = rows[row][c] - factor * rows[pivot_row][c];
+                let product = factor
+                    .checked_mul(rows[pivot_row][c])
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                rows[row][c] = rows[row][c]
+                    .checked_sub(product)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
             }
         }
 
@@ -340,7 +339,7 @@ fn rref_with_trace(
         });
     }
 
-    (rows, pivots, steps)
+    Ok((rows, pivots, steps))
 }
 
 /// Cơ sở hạt nhân từ ma trận rút gọn: mỗi cột tự do tạo một vector.
@@ -348,22 +347,23 @@ fn nullspace_basis(
     reduced: &[Vec<Rational>],
     pivots: &[usize],
     columns: usize,
-) -> Vec<Vec<Rational>> {
+) -> Result<Vec<Vec<Rational>>, BalanceError> {
     let free_columns: Vec<usize> = (0..columns)
         .filter(|column| !pivots.contains(column))
         .collect();
 
-    free_columns
-        .into_iter()
-        .map(|free| {
-            let mut vector = vec![Rational::ZERO; columns];
-            vector[free] = Rational::ONE;
-            for (row, &pivot_column) in pivots.iter().enumerate() {
-                vector[pivot_column] = -reduced[row][free];
-            }
-            vector
-        })
-        .collect()
+    let mut basis = Vec::with_capacity(free_columns.len());
+    for free in free_columns {
+        let mut vector = vec![Rational::ZERO; columns];
+        vector[free] = Rational::ONE;
+        for (row, &pivot_column) in pivots.iter().enumerate() {
+            vector[pivot_column] = reduced[row][free]
+                .checked_neg()
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+        basis.push(vector);
+    }
+    Ok(basis)
 }
 
 /// Chuẩn hoá vector hữu tỉ thành hệ số nguyên dương nguyên thuỷ.
@@ -378,25 +378,37 @@ fn normalize_positive_vector(
         return Ok(None);
     }
     let sign = if all_positive { 1 } else { -1 };
-    let rational_solution: Vec<Rational> = vector
-        .iter()
-        .map(|&value| if sign < 0 { -value } else { value })
-        .collect();
+    let mut rational_solution = Vec::with_capacity(vector.len());
+    for &value in vector {
+        if sign < 0 {
+            rational_solution.push(
+                value
+                    .checked_neg()
+                    .ok_or(BalanceError::CoefficientOverflow)?,
+            );
+        } else {
+            rational_solution.push(value);
+        }
+    }
 
     let mut denominator_lcm: i128 = 1;
     for value in &rational_solution {
-        denominator_lcm = lcm(denominator_lcm, value.denominator());
+        denominator_lcm = checked_lcm(denominator_lcm, value.denominator())?;
     }
 
     let mut integers = Vec::with_capacity(rational_solution.len());
     for value in &rational_solution {
-        let scaled = value.numerator() * (denominator_lcm / value.denominator());
+        let factor = denominator_lcm / value.denominator();
+        let scaled = value
+            .numerator()
+            .checked_mul(factor)
+            .ok_or(BalanceError::CoefficientOverflow)?;
         integers.push(scaled);
     }
 
     let divisor = integers
         .iter()
-        .fold(0i128, |acc, value| gcd_i128(acc, value.abs()));
+        .fold(0i128, |acc, &value| gcd_i128(acc, value));
     if divisor == 0 {
         return Ok(None);
     }
@@ -416,148 +428,634 @@ fn normalize_positive_vector(
     }))
 }
 
-/// Với không gian nghiệm nhiều chiều, tìm tổ hợp nguyên của các vector cơ sở
-/// cho nghiệm dương có tổng hệ số nhỏ nhất trong phạm vi `bound`.
-///
-/// Tổ hợp được lưu ở dạng chuẩn: đổi dấu nếu cả vector lẫn hệ số đều âm, rồi
-/// chia hết cho ƯCLN của các hệ số, để phần giải thích luôn hiển thị tổ hợp
-/// nguyên tố giản và nghiệm hữu tỉ dương tương ứng (thay vì một bội lớn bất kỳ).
-fn search_positive_combination(
-    basis: &[Vec<Rational>],
-    bound: i128,
-) -> Result<Option<(Vec<i128>, NormalizedVector)>, BalanceError> {
-    let dimension = basis.len();
-    let species_count = basis[0].len();
-    let mut chosen = vec![0i128; dimension];
-    let mut best: Option<(Vec<i128>, NormalizedVector)> = None;
+const HEURISTIC_NODE_BUDGET: u64 = 250_000;
+const EXHAUSTIVE_NODE_BUDGET: u64 = 1_000_000;
+const SIMPLEX_ITERATION_LIMIT: usize = 100_000;
 
-    fn candidate_key(
-        factors: &[i128],
-        normalized: &NormalizedVector,
-    ) -> (u128, u32, Vec<u32>, i128, i128, Vec<i128>) {
-        let (sum, max, coefficients) = score(&normalized.coefficients);
-        let factor_l1 = factors.iter().map(|value| value.abs()).sum();
-        let factor_max = factors.iter().map(|value| value.abs()).max().unwrap_or(0);
-        (
+/// Một nghiệm dương ứng viên: các hệ số tổ hợp của các vector cơ sở (nguyên
+/// dương, nguyên tố cùng nhau) và bộ hệ số nguyên dương rút gọn tương ứng.
+#[derive(Clone, Debug)]
+struct CombinationCandidate {
+    factors: Vec<i128>,
+    coefficients: Vec<u32>,
+    sum: u128,
+    max: u32,
+    factor_sum: i128,
+    factor_max: i128,
+}
+
+impl CombinationCandidate {
+    fn new(factors: Vec<i128>, coefficients: Vec<u32>) -> Self {
+        let sum = coefficients.iter().map(|&value| value as u128).sum();
+        let max = coefficients.iter().copied().max().unwrap_or(0);
+        let factor_sum = factors.iter().sum();
+        let factor_max = factors.iter().copied().max().unwrap_or(0);
+        Self {
+            factors,
+            coefficients,
             sum,
             max,
-            coefficients,
-            factor_l1,
+            factor_sum,
             factor_max,
-            factors.to_vec(),
-        )
+        }
+    }
+}
+
+/// So sánh hai nghiệm ứng viên: tổng hệ số, hệ số lớn nhất, thứ tự từ điển
+/// của bộ hệ số, rồi mới đến độ lớn của tổ hợp cơ sở.
+fn candidate_is_better(a: &CombinationCandidate, b: &CombinationCandidate) -> bool {
+    (
+        a.sum,
+        a.max,
+        a.coefficients.as_slice(),
+        a.factor_sum,
+        a.factor_max,
+        a.factors.as_slice(),
+    ) < (
+        b.sum,
+        b.max,
+        b.coefficients.as_slice(),
+        b.factor_sum,
+        b.factor_max,
+        b.factors.as_slice(),
+    )
+}
+
+fn coefficient_sum_i128(candidate: &CombinationCandidate) -> Result<i128, BalanceError> {
+    i128::try_from(candidate.sum).map_err(|_| BalanceError::CoefficientOverflow)
+}
+
+/// Giải hệ nhiều bậc tự do: tìm một nghiệm hữu tỉ dương chắc chắn tồn tại bằng
+/// quy hoạch tuyến tính chính xác (tránh bỏ sót nghiệm), rồi duyệt các tổ hợp
+/// nguyên dương của các vector cơ sở để chọn bộ hệ số gọn nhất.
+fn solve_multi_free(
+    reduced: &[Vec<Rational>],
+    pivots: &[usize],
+    free_columns: &[usize],
+    basis: &[Vec<Rational>],
+) -> Result<(Vec<i128>, NormalizedVector), BalanceError> {
+    let dimension = basis.len();
+    let species_count = basis[0].len();
+
+    // Tìm nhanh một nghiệm nhỏ; nếu có, đây là cận trên tốt cho bước duyệt.
+    let heuristic_limit = heuristic_factor_sum_limit(dimension);
+    let heuristic =
+        search_positive_combinations(basis, heuristic_limit, None, HEURISTIC_NODE_BUDGET)?.0;
+
+    // Quy hoạch tuyến tính chính xác: xác định chắc chắn có nghiệm dương hay
+    // không và cung cấp thêm một nghiệm ứng viên bất kể số bậc tự do.
+    let lp_candidate = match find_positive_rational_solution(reduced, pivots, species_count)? {
+        Some(solution) => Some(candidate_from_rational_solution(
+            basis,
+            free_columns,
+            &solution,
+        )?),
+        None => None,
+    };
+
+    let initial = match (heuristic, lp_candidate) {
+        (Some(a), Some(b)) => {
+            if candidate_is_better(&b, &a) {
+                b
+            } else {
+                a
+            }
+        }
+        (Some(a), None) => a,
+        (None, Some(b)) => b,
+        (None, None) => return Err(BalanceError::NoPositiveSolution),
+    };
+
+    let limit = coefficient_sum_i128(&initial)?;
+    let best = if limit > species_count as i128 {
+        // Mọi nghiệm nguyên dương có tổng hệ số ≤ S đều có tổng các biến tự do
+        // ≤ S, nên duyệt các bộ hệ số tổ hợp nguyên dương với tổng ≤ S là đủ
+        // để không bỏ sót nghiệm tốt hơn cận trên hiện có.
+        let (candidate, exhausted) = search_positive_combinations(
+            basis,
+            limit,
+            Some(initial.clone()),
+            EXHAUSTIVE_NODE_BUDGET,
+        )?;
+        if !exhausted {
+            // Không được trả về một nghiệm chưa chứng minh là nhỏ nhất.
+            return Err(BalanceError::TooComplex);
+        }
+        candidate.unwrap_or(initial)
+    } else {
+        initial
+    };
+
+    let combination = combine_basis(basis, &best.factors)?;
+    let normalized =
+        normalize_positive_vector(&combination)?.ok_or(BalanceError::NoPositiveSolution)?;
+    debug_assert_eq!(normalized.coefficients, best.coefficients);
+    Ok((best.factors, normalized))
+}
+
+fn heuristic_factor_sum_limit(dimension: usize) -> i128 {
+    let base = match dimension {
+        2 => 64,
+        3 => 32,
+        4 => 16,
+        5 => 12,
+        _ => 8,
+    };
+    (dimension as i128).max(base)
+}
+
+fn candidate_from_rational_solution(
+    basis: &[Vec<Rational>],
+    free_columns: &[usize],
+    solution: &[Rational],
+) -> Result<CombinationCandidate, BalanceError> {
+    let mut denominator_lcm = 1i128;
+    for &column in free_columns {
+        denominator_lcm = checked_lcm(denominator_lcm, solution[column].denominator())?;
+    }
+
+    let mut factors = Vec::with_capacity(free_columns.len());
+    for &column in free_columns {
+        let value = solution[column];
+        let scale = denominator_lcm / value.denominator();
+        let numerator = value
+            .numerator()
+            .checked_mul(scale)
+            .ok_or(BalanceError::CoefficientOverflow)?;
+        if numerator <= 0 {
+            return Err(BalanceError::NoPositiveSolution);
+        }
+        factors.push(numerator);
+    }
+
+    let divisor = factors
+        .iter()
+        .fold(0i128, |acc, &value| gcd_i128(acc, value));
+    if divisor > 1 {
+        for factor in &mut factors {
+            *factor /= divisor;
+        }
+    }
+
+    let combination = combine_basis(basis, &factors)?;
+    let normalized =
+        normalize_positive_vector(&combination)?.ok_or(BalanceError::NoPositiveSolution)?;
+    Ok(CombinationCandidate::new(factors, normalized.coefficients))
+}
+
+fn combine_basis(basis: &[Vec<Rational>], factors: &[i128]) -> Result<Vec<Rational>, BalanceError> {
+    let species_count = basis.first().map_or(0, Vec::len);
+    let mut combination = vec![Rational::ZERO; species_count];
+    for (factor, vector) in factors.iter().zip(basis.iter()) {
+        let factor = Rational::from_integer(*factor);
+        for (slot, component) in combination.iter_mut().zip(vector.iter()) {
+            let product = factor
+                .checked_mul(*component)
+                .ok_or(BalanceError::CoefficientOverflow)?;
+            *slot = slot
+                .checked_add(product)
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+    }
+    Ok(combination)
+}
+
+/// Tìm nghiệm hữu tỉ dương bằng pha I của thuật toán đơn hình chính xác.
+///
+/// Bài toán tương đương: tìm `x ≥ 1` với `A·x = 0`. Đặt `y = x − 1 ≥ 0`, ta
+/// có `R·y = −R·1` (R là các hàng độc lập của ma trận RREF). Thêm biến nhân
+/// tạo rồi cực tiểu tổng các biến nhân tạo; nếu giá trị tối ưu bằng 0 thì hệ
+/// có nghiệm dương, ngược lại không có.
+fn find_positive_rational_solution(
+    reduced: &[Vec<Rational>],
+    pivots: &[usize],
+    columns: usize,
+) -> Result<Option<Vec<Rational>>, BalanceError> {
+    let rank = pivots.len();
+    if rank == 0 {
+        return Ok(Some(vec![Rational::ONE; columns]));
+    }
+
+    let artificial_start = columns;
+    let total_vars = columns + rank;
+    let rhs_index = total_vars;
+    let mut tableau = Vec::with_capacity(rank);
+    let mut basis = Vec::with_capacity(rank);
+
+    for (i, row) in reduced.iter().enumerate().take(rank) {
+        let mut row_sum = Rational::ZERO;
+        for &value in row {
+            row_sum = row_sum
+                .checked_add(value)
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+        let flip = row_sum.is_positive();
+        let mut tableau_row = Vec::with_capacity(total_vars + 1);
+        for &value in row {
+            let adjusted = if flip {
+                value
+                    .checked_neg()
+                    .ok_or(BalanceError::CoefficientOverflow)?
+            } else {
+                value
+            };
+            tableau_row.push(adjusted);
+        }
+        for j in 0..rank {
+            tableau_row.push(if j == i {
+                Rational::ONE
+            } else {
+                Rational::ZERO
+            });
+        }
+        let rhs = if flip {
+            row_sum
+        } else {
+            row_sum
+                .checked_neg()
+                .ok_or(BalanceError::CoefficientOverflow)?
+        };
+        tableau_row.push(rhs);
+        tableau.push(tableau_row);
+        basis.push(artificial_start + i);
+    }
+
+    let mut reduced_costs = vec![Rational::ZERO; total_vars];
+    for j in 0..columns {
+        let mut column_sum = Rational::ZERO;
+        for row in &tableau {
+            column_sum = column_sum
+                .checked_add(row[j])
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+        reduced_costs[j] = column_sum
+            .checked_neg()
+            .ok_or(BalanceError::CoefficientOverflow)?;
+    }
+
+    let mut iterations = 0usize;
+    while let Some(entering) = reduced_costs.iter().position(|value| value.is_negative()) {
+        iterations += 1;
+        if iterations > SIMPLEX_ITERATION_LIMIT {
+            return Err(BalanceError::TooComplex);
+        }
+
+        // Quy tắc Bland: chọn biến vào nhỏ nhất (đã làm ở trên), khi rời khỏi
+        // cơ sở chọn tỉ lệ nhỏ nhất và hoà thì chọn chỉ số biến cơ sở nhỏ nhất.
+        let mut leaving: Option<(Rational, usize, usize)> = None;
+        for i in 0..rank {
+            let coefficient = tableau[i][entering];
+            if coefficient.is_positive() {
+                let ratio = tableau[i][rhs_index]
+                    .checked_div(coefficient)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                let better = match &leaving {
+                    None => true,
+                    Some((best_ratio, best_variable, _)) => {
+                        match rational_cmp(ratio, *best_ratio)? {
+                            std::cmp::Ordering::Less => true,
+                            std::cmp::Ordering::Equal => basis[i] < *best_variable,
+                            std::cmp::Ordering::Greater => false,
+                        }
+                    }
+                };
+                if better {
+                    leaving = Some((ratio, basis[i], i));
+                }
+            }
+        }
+        let Some((_, _, pivot_row)) = leaving else {
+            return Err(BalanceError::TooComplex);
+        };
+
+        let pivot = tableau[pivot_row][entering];
+        for value in tableau[pivot_row].iter_mut() {
+            *value = value
+                .checked_div(pivot)
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+        for i in 0..rank {
+            if i == pivot_row {
+                continue;
+            }
+            let factor = tableau[i][entering];
+            if factor.is_zero() {
+                continue;
+            }
+            for j in 0..=rhs_index {
+                let product = factor
+                    .checked_mul(tableau[pivot_row][j])
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                tableau[i][j] = tableau[i][j]
+                    .checked_sub(product)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+            }
+        }
+        let factor = reduced_costs[entering];
+        for j in 0..total_vars {
+            let product = factor
+                .checked_mul(tableau[pivot_row][j])
+                .ok_or(BalanceError::CoefficientOverflow)?;
+            reduced_costs[j] = reduced_costs[j]
+                .checked_sub(product)
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+        basis[pivot_row] = entering;
+    }
+
+    let mut objective = Rational::ZERO;
+    for (i, &variable) in basis.iter().enumerate() {
+        if variable >= artificial_start {
+            objective = objective
+                .checked_add(tableau[i][rhs_index])
+                .ok_or(BalanceError::CoefficientOverflow)?;
+        }
+    }
+    if !objective.is_zero() {
+        return Ok(None);
+    }
+
+    let mut y = vec![Rational::ZERO; columns];
+    for (i, &variable) in basis.iter().enumerate() {
+        if variable < columns {
+            y[variable] = tableau[i][rhs_index];
+        }
+    }
+    let mut solution = Vec::with_capacity(columns);
+    for value in y {
+        solution.push(
+            value
+                .checked_add(Rational::ONE)
+                .ok_or(BalanceError::CoefficientOverflow)?,
+        );
+    }
+    Ok(Some(solution))
+}
+
+fn rational_cmp(a: Rational, b: Rational) -> Result<std::cmp::Ordering, BalanceError> {
+    let difference = a.checked_sub(b).ok_or(BalanceError::CoefficientOverflow)?;
+    if difference.is_negative() {
+        Ok(std::cmp::Ordering::Less)
+    } else if difference.is_zero() {
+        Ok(std::cmp::Ordering::Equal)
+    } else {
+        Ok(std::cmp::Ordering::Greater)
+    }
+}
+
+struct CombinationSearch {
+    row_num: Vec<Vec<i128>>,
+    scale: Vec<i128>,
+    suffix_pos: Vec<Vec<i128>>,
+    suffix_neg: Vec<Vec<i128>>,
+    dimension: usize,
+    species_count: usize,
+    limit: i128,
+    best: Option<CombinationCandidate>,
+    nodes: u64,
+    node_budget: u64,
+    exhausted: bool,
+    stop: bool,
+    perfect_sum: i128,
+}
+
+impl CombinationSearch {
+    fn new(
+        basis: &[Vec<Rational>],
+        limit: i128,
+        initial: Option<CombinationCandidate>,
+        node_budget: u64,
+    ) -> Result<Self, BalanceError> {
+        let dimension = basis.len();
+        let species_count = basis.first().map_or(0, Vec::len);
+        let mut row_den = Vec::with_capacity(species_count);
+        let mut row_num = vec![vec![0i128; dimension]; species_count];
+
+        for (i, row_num_row) in row_num.iter_mut().enumerate() {
+            let mut denominator = 1i128;
+            for vector in basis {
+                denominator = checked_lcm(denominator, vector[i].denominator())?;
+            }
+            row_den.push(denominator);
+            for (j, vector) in basis.iter().enumerate() {
+                let value = vector[i];
+                let factor = denominator / value.denominator();
+                row_num_row[j] = value
+                    .numerator()
+                    .checked_mul(factor)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+            }
+        }
+
+        let mut global_den = 1i128;
+        for &denominator in &row_den {
+            global_den = checked_lcm(global_den, denominator)?;
+        }
+        let scale: Vec<i128> = row_den
+            .iter()
+            .map(|&denominator| global_den / denominator)
+            .collect();
+
+        let mut suffix_pos = vec![vec![0i128; dimension + 1]; species_count];
+        let mut suffix_neg = vec![vec![0i128; dimension + 1]; species_count];
+        for i in 0..species_count {
+            for k in (0..dimension).rev() {
+                let value = row_num[i][k];
+                let positive = if value > 0 { value } else { 0 };
+                let negative = if value <= 0 { value } else { 0 };
+                suffix_pos[i][k] = suffix_pos[i][k + 1]
+                    .checked_add(positive)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                suffix_neg[i][k] = suffix_neg[i][k + 1]
+                    .checked_add(negative)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+            }
+        }
+
+        let mut search = Self {
+            row_num,
+            scale,
+            suffix_pos,
+            suffix_neg,
+            dimension,
+            species_count,
+            limit,
+            best: initial,
+            nodes: 0,
+            node_budget,
+            exhausted: true,
+            stop: false,
+            perfect_sum: species_count as i128,
+        };
+        if let Some(candidate) = &search.best {
+            let sum = coefficient_sum_i128(candidate)?;
+            if sum < search.limit {
+                search.limit = sum;
+            }
+            if sum == search.perfect_sum {
+                search.stop = true;
+            }
+        }
+        Ok(search)
+    }
+
+    fn run(&mut self) -> Result<(), BalanceError> {
+        if self.stop || self.limit < self.dimension as i128 {
+            return Ok(());
+        }
+        let mut partial = vec![0i128; self.species_count];
+        let mut factors = vec![0i128; self.dimension];
+        self.recurse(0, 0, 0, &mut partial, &mut factors)
     }
 
     fn recurse(
+        &mut self,
         index: usize,
-        dimension: usize,
-        bound: i128,
-        basis: &[Vec<Rational>],
-        species_count: usize,
-        chosen: &mut [i128],
-        best: &mut Option<(Vec<i128>, NormalizedVector)>,
+        partial_sum: i128,
+        gcd_so_far: i128,
+        partial: &mut [i128],
+        factors: &mut [i128],
     ) -> Result<(), BalanceError> {
-        if index == dimension {
-            if chosen.iter().all(|&value| value == 0) {
+        if self.stop {
+            return Ok(());
+        }
+        self.nodes = self.nodes.saturating_add(1);
+        if self.nodes > self.node_budget {
+            self.exhausted = false;
+            self.stop = true;
+            return Ok(());
+        }
+
+        if index == self.dimension {
+            // Chỉ xét tổ hợp nguyên tố cùng nhau; mọi tia nghiệm đều có một
+            // đại diện như vậy với tổng hệ số tổ hợp không lớn hơn.
+            if gcd_so_far != 1 || partial.iter().any(|&value| value <= 0) {
                 return Ok(());
             }
-            let mut factors = chosen.to_vec();
-            let mut combination = vec![Rational::ZERO; species_count];
-            for (factor, vector) in factors.iter().zip(basis.iter()) {
-                if *factor == 0 {
-                    continue;
+            let mut values = Vec::with_capacity(self.species_count);
+            let mut divisor = 0i128;
+            for (&value, &scale) in partial.iter().zip(self.scale.iter()) {
+                let scaled = value
+                    .checked_mul(scale)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                if scaled <= 0 {
+                    return Ok(());
                 }
-                let factor = Rational::from_integer(*factor);
-                for (slot, component) in combination.iter_mut().zip(vector.iter()) {
-                    *slot = *slot + factor * *component;
-                }
+                divisor = gcd_i128(divisor, scaled);
+                values.push(scaled);
             }
-
-            let all_positive = combination.iter().all(|value| value.is_positive());
-            let all_negative = combination.iter().all(|value| value.is_negative());
-            if !all_positive && !all_negative {
-                return Ok(());
+            let mut coefficients = Vec::with_capacity(self.species_count);
+            for value in values {
+                let normalized = value / divisor;
+                coefficients.push(
+                    u32::try_from(normalized).map_err(|_| BalanceError::CoefficientOverflow)?,
+                );
             }
-            if all_negative {
-                for factor in &mut factors {
-                    *factor = -*factor;
-                }
-                for value in &mut combination {
-                    *value = -*value;
-                }
-            }
-
-            // Rút gọn bội chung của tổ hợp để giữ hệ số nhỏ, dễ đọc.
-            let common = factors
-                .iter()
-                .fold(0i128, |acc, value| gcd_i128(acc, *value));
-            if common > 1 {
-                for factor in &mut factors {
-                    *factor /= common;
-                }
-                let common = Rational::from_integer(common);
-                for value in &mut combination {
-                    *value = *value / common;
-                }
-            }
-
-            if let Some(candidate) = normalize_positive_vector(&combination)? {
-                let key = candidate_key(&factors, &candidate);
-                let replace = match best {
-                    None => true,
-                    Some((current_factors, current)) => {
-                        key < candidate_key(current_factors, current)
-                    }
-                };
-                if replace {
-                    *best = Some((factors, candidate));
+            let candidate = CombinationCandidate::new(factors.to_vec(), coefficients);
+            let better = self
+                .best
+                .as_ref()
+                .is_none_or(|best| candidate_is_better(&candidate, best));
+            if better {
+                let new_limit = coefficient_sum_i128(&candidate)?;
+                let perfect = new_limit == self.perfect_sum;
+                self.limit = new_limit;
+                self.best = Some(candidate);
+                if perfect {
+                    self.stop = true;
                 }
             }
             return Ok(());
         }
 
-        for value in -bound..=bound {
-            chosen[index] = value;
-            recurse(
-                index + 1,
-                dimension,
-                bound,
-                basis,
-                species_count,
-                chosen,
-                best,
-            )?;
+        let remaining = self.dimension - index;
+        let minimum_rest = (remaining as i128) - 1;
+        let max_value = self.limit - partial_sum - minimum_rest;
+        if max_value < 1 {
+            return Ok(());
+        }
+
+        // Nếu ngay cả khi các biến còn lại nhận giá trị lớn nhất có thể, một
+        // hàng vẫn không thể dương thì cả nhánh này vô nghiệm. Khi phép tính
+        // cận trên vượt i128, bỏ qua việc cắt nhánh để bảo toàn tính đầy đủ.
+        for i in 0..self.species_count {
+            if let Some(max_possible) =
+                self.suffix_pos[i][index]
+                    .checked_mul(max_value)
+                    .and_then(|positive| {
+                        partial[i]
+                            .checked_add(self.suffix_neg[i][index])
+                            .and_then(|subtotal| subtotal.checked_add(positive))
+                    })
+                && max_possible <= 0
+            {
+                return Ok(());
+            }
+        }
+
+        let mut value = 1i128;
+        loop {
+            if self.stop {
+                break;
+            }
+            let current_max = self.limit - partial_sum - minimum_rest;
+            if value > current_max {
+                break;
+            }
+            factors[index] = value;
+            let next_gcd = gcd_i128(gcd_so_far, value);
+            for i in 0..self.species_count {
+                let delta = self.row_num[i][index]
+                    .checked_mul(value)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                partial[i] = partial[i]
+                    .checked_add(delta)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+            }
+            let next_sum = partial_sum
+                .checked_add(value)
+                .ok_or(BalanceError::CoefficientOverflow)?;
+            self.recurse(index + 1, next_sum, next_gcd, partial, factors)?;
+            for i in 0..self.species_count {
+                let delta = self.row_num[i][index]
+                    .checked_mul(value)
+                    .ok_or(BalanceError::CoefficientOverflow)?;
+                partial[i] -= delta;
+            }
+            value += 1;
         }
         Ok(())
     }
-
-    recurse(
-        0,
-        dimension,
-        bound,
-        basis,
-        species_count,
-        &mut chosen,
-        &mut best,
-    )?;
-    Ok(best)
 }
 
-fn score(vector: &[u32]) -> (u128, u32, Vec<u32>) {
-    let sum = vector.iter().map(|&value| value as u128).sum();
-    let max = vector.iter().copied().max().unwrap_or(0);
-    (sum, max, vector.to_vec())
+fn search_positive_combinations(
+    basis: &[Vec<Rational>],
+    limit: i128,
+    initial: Option<CombinationCandidate>,
+    node_budget: u64,
+) -> Result<(Option<CombinationCandidate>, bool), BalanceError> {
+    let mut search = CombinationSearch::new(basis, limit, initial, node_budget)?;
+    search.run()?;
+    Ok((search.best, search.exhausted))
 }
 
-fn gcd_i128(mut a: i128, mut b: i128) -> i128 {
-    a = a.abs();
-    b = b.abs();
+fn checked_lcm(a: i128, b: i128) -> Result<i128, BalanceError> {
+    debug_assert!(a > 0 && b > 0);
+    let divisor = gcd_i128(a, b);
+    a.checked_div(divisor)
+        .and_then(|quotient| quotient.checked_mul(b))
+        .ok_or(BalanceError::CoefficientOverflow)
+}
+
+fn gcd_i128(a: i128, b: i128) -> i128 {
+    let mut a = a.unsigned_abs();
+    let mut b = b.unsigned_abs();
     while b != 0 {
         let remainder = a % b;
         a = b;
         b = remainder;
     }
-    a
+    i128::try_from(a).unwrap_or(i128::MAX)
 }
 
 #[cfg(test)]
@@ -720,6 +1218,52 @@ mod tests {
             multi_res.explanation.derivation.final_coefficients,
             vec![3, 2, 2, 1]
         );
+    }
+
+    #[test]
+    fn khong_bo_sot_nghiem_duong_khi_he_so_vuot_gioi_han_cu() {
+        // Hệ có 2 bậc tự do. Nghiệm dương nhỏ nhất cần hệ số tổ hợp 34 (> 16),
+        // trường hợp giới hạn cũ sẽ báo nhầm là không có nghiệm dương.
+        assert_eq!(
+            coefficients("O17 + H17O17 -> H17O18 + H17"),
+            vec![1, 35, 34, 1]
+        );
+
+        // Trường hợp hệ số tổ hợp 200 (> 64): bước tìm nhanh không thấy,
+        // phải nhờ quy hoạch tuyến tính chính xác tìm ra nghiệm dương.
+        assert_eq!(
+            coefficients("O100 + H100O100 -> H100O101 + H100"),
+            vec![1, 201, 200, 1]
+        );
+    }
+
+    #[test]
+    fn chon_dung_nghiem_tong_nho_nhat_khi_he_vo_dinh() {
+        // Giới hạn cũ (16) chỉ tìm được [3, 4, 20, 2] (tổng 29);
+        // nghiệm nhỏ hơn là [3, 3, 18, 1] (tổng 25).
+        assert_eq!(coefficients("H2O4 + H5O2 -> HO + H3"), vec![3, 3, 18, 1]);
+    }
+
+    #[test]
+    fn can_bang_duoc_he_co_hon_bon_bac_tu_do() {
+        let equation = parse_equation("H2 + O2 + H2O -> H2O + H2O2 + O3 + H2").unwrap();
+        let result = balance(&equation).unwrap();
+        assert_eq!(result.coefficients, vec![1, 2, 2, 1, 1, 1, 1]);
+        assert!(result.coefficients.iter().all(|&value| value > 0));
+        assert!(
+            result
+                .element_balances
+                .iter()
+                .all(|row| row.left == row.right)
+        );
+    }
+
+    #[test]
+    fn bao_loi_khi_khong_gian_nghiem_khong_co_vector_duong_mac_du_nhieu_bac_tu_do() {
+        // H chỉ xuất hiện ở vế phải nên hệ số của H2O buộc bằng 0; hệ có
+        // nhiều bậc tự do nhưng không có nghiệm dương ở mọi chất.
+        let equation = parse_equation("C + O2 -> CO + CO2 + H2O").unwrap();
+        assert_eq!(balance(&equation), Err(BalanceError::NoPositiveSolution));
     }
 
     #[test]

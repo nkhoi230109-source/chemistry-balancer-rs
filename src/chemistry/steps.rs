@@ -126,6 +126,25 @@ pub fn build_species_vars(equation: &Equation) -> (Vec<SpeciesVar>, String) {
     (vars, symbolic)
 }
 
+/// Chuỗi biểu diễn giá trị tuyệt đối của một số hữu tỉ, không tràn số với `i128::MIN`.
+fn format_abs_rational(value: Rational) -> String {
+    let numerator = value.numerator().unsigned_abs();
+    if value.denominator() == 1 {
+        numerator.to_string()
+    } else {
+        format!("{}/{}", numerator, value.denominator())
+    }
+}
+
+/// Chuỗi biểu diễn `(giá trị tuyệt đối)` hoặc `giá trị tuyệt đối` khi là số nguyên.
+fn format_abs_rational_factor(value: Rational) -> String {
+    if value.denominator() == 1 {
+        format_abs_rational(value)
+    } else {
+        format!("({})", format_abs_rational(value))
+    }
+}
+
 /// Định dạng một hàng ma trận thành phương trình tuyến tính thuần nhất, vd `4x₁ − 2x₄ = 0`.
 pub fn format_conservation_equation(row: &[Rational], vars: &[SpeciesVar]) -> String {
     let mut out = String::new();
@@ -135,7 +154,7 @@ pub fn format_conservation_equation(row: &[Rational], vars: &[SpeciesVar]) -> St
         if value.is_zero() {
             continue;
         }
-        let abs_val = value.abs();
+        let is_one = value.numerator().unsigned_abs() == 1 && value.denominator() == 1;
         if first {
             if value.is_negative() {
                 out.push('−');
@@ -147,12 +166,12 @@ pub fn format_conservation_equation(row: &[Rational], vars: &[SpeciesVar]) -> St
             out.push_str(" + ");
         }
 
-        if abs_val != Rational::ONE {
-            if abs_val.denominator() == 1 {
-                out.push_str(&abs_val.numerator().to_string());
+        if !is_one {
+            if value.denominator() == 1 {
+                out.push_str(&value.numerator().unsigned_abs().to_string());
             } else {
                 out.push('(');
-                out.push_str(&abs_val.to_string());
+                out.push_str(&format_abs_rational(*value));
                 out.push(')');
             }
         }
@@ -169,17 +188,22 @@ pub fn format_conservation_equation(row: &[Rational], vars: &[SpeciesVar]) -> St
 /// Định dạng phép nhân/chia chuẩn hoá hàng pivot về 1.
 pub fn format_scale_op(pivot_row: usize, pivot: Rational) -> String {
     let h = row_label(pivot_row);
-    let inv = Rational::ONE / pivot;
-    if inv == Rational::from_integer(-1) {
+    if pivot == Rational::from_integer(-1) {
         format!("{h} ← −{h}")
     } else if pivot.denominator() == 1 {
         if pivot.is_negative() {
-            format!("{h} ← {h} / (−{})", pivot.numerator().abs())
+            format!("{h} ← {h} / (−{})", pivot.numerator().unsigned_abs())
         } else {
             format!("{h} ← {h} / {}", pivot.numerator())
         }
     } else {
-        format!("{h} ← ({inv})·{h}")
+        let numerator = pivot.numerator().unsigned_abs();
+        let sign = if pivot.is_negative() { "-" } else { "" };
+        if numerator == 1 {
+            format!("{h} ← ({sign}{})·{h}", pivot.denominator())
+        } else {
+            format!("{h} ← ({sign}{}/{numerator})·{h}", pivot.denominator())
+        }
     }
 }
 
@@ -187,16 +211,22 @@ pub fn format_scale_op(pivot_row: usize, pivot: Rational) -> String {
 pub fn format_elim_op(target_row: usize, pivot_row: usize, factor: Rational) -> String {
     let ht = row_label(target_row);
     let hp = row_label(pivot_row);
-    let coeff = -factor;
-    let abs = coeff.abs();
-    let sign = if coeff.is_negative() { "−" } else { "+" };
+    // Phép biến đổi là trừ `factor`; dấu trong chuỗi là dấu của `−factor`.
+    let sign = if factor.is_positive() { "−" } else { "+" };
+    let is_one = factor.numerator().unsigned_abs() == 1 && factor.denominator() == 1;
 
-    if abs == Rational::ONE {
+    if is_one {
         format!("{ht} ← {ht} {sign} {hp}")
-    } else if abs.denominator() == 1 {
-        format!("{ht} ← {ht} {sign} {}·{hp}", abs.numerator())
+    } else if factor.denominator() == 1 {
+        format!(
+            "{ht} ← {ht} {sign} {}·{hp}",
+            factor.numerator().unsigned_abs()
+        )
     } else {
-        format!("{ht} ← {ht} {sign} ({abs})·{hp}")
+        format!(
+            "{ht} ← {ht} {sign} {}·{hp}",
+            format_abs_rational_factor(factor)
+        )
     }
 }
 
@@ -226,7 +256,7 @@ pub fn format_parametric_expr(
             }
             p
         };
-        let abs = coeff.abs();
+        let abs_is_one = coeff.numerator().unsigned_abs() == 1 && coeff.denominator() == 1;
         if first {
             if coeff.is_negative() {
                 rhs.push('−');
@@ -238,12 +268,12 @@ pub fn format_parametric_expr(
             rhs.push_str(" + ");
         }
 
-        if abs != Rational::ONE {
-            if abs.denominator() == 1 {
-                rhs.push_str(&abs.numerator().to_string());
+        if !abs_is_one {
+            if coeff.denominator() == 1 {
+                rhs.push_str(&coeff.numerator().unsigned_abs().to_string());
             } else {
                 rhs.push('(');
-                rhs.push_str(&abs.to_string());
+                rhs.push_str(&format_abs_rational(coeff));
                 rhs.push(')');
             }
         }
@@ -279,7 +309,7 @@ pub fn format_basis_combination(factors: &[i128]) -> String {
         if factor == 0 {
             continue;
         }
-        let abs = factor.abs();
+        let abs = factor.unsigned_abs();
         if first {
             if factor < 0 {
                 out.push('−');
