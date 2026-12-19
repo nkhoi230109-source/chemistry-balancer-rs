@@ -8,6 +8,24 @@ Built with **Rust** and **Slint**, Chemistry Balancer combines a chemical-formul
 [![Release workflow](https://img.shields.io/github/actions/workflow/status/nkhoi230109-source/chemistry-balancer-rs/release.yml?branch=main&label=release)](https://github.com/nkhoi230109-source/chemistry-balancer-rs/actions/workflows/release.yml)
 ![Rust Edition](https://img.shields.io/badge/Rust-2024-orange?logo=rust&logoColor=white)
 
+## Screenshots
+
+### Main Interface
+
+![Main Interface](screenshots/Screenshot_20261219_123839.png)
+
+### Equation Balancing
+
+![Equation Balancing](screenshots/Screenshot_20261219_123930.png)
+
+### Interactive Periodic Table
+
+![Step-by-Step Explanation](screenshots/Screenshot_20261219_124016.png)
+
+### Step-by-Step Explanation
+
+![Periodic Table](screenshots/Screenshot_20261219_124043.png)
+
 ## Features
 
 ### Chemical equation balancing
